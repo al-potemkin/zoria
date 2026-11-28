@@ -24,9 +24,14 @@ type ActiveFiltersProps = {
  * the checkbox that set it — which matters most on a phone, where the panel is behind a button
  * and a folded group shows nothing.
  *
+ * It sits in the row of tools, next to the sort (owner request), so it takes the room the two
+ * controls leave — `flex-1`, but `min-w-0` and a `basis` of its own so that what is left is
+ * never too little: when the row cannot hold all three, the tags and the sort move to their
+ * own line together rather than squeezing the tags into a column. With no filters chosen there
+ * is no row at all — a label for an empty strip would say nothing.
+ *
  * It displays the URL and nothing else: removing a tag calls the same two functions a checkbox
- * calls, so there is still one source of truth. With no filters chosen there is no row at all —
- * a label for an empty strip would say nothing.
+ * calls, so there is still one source of truth.
  */
 export function ActiveFilters({ filters, onToggle, onChange }: ActiveFiltersProps) {
   const chips: Chip[] = [
@@ -80,7 +85,7 @@ export function ActiveFilters({ filters, onToggle, onChange }: ActiveFiltersProp
     <div
       role="group"
       aria-label={strings.catalogue.activeFilters}
-      className="mt-4 flex flex-wrap items-center gap-2"
+      className="min-w-0 flex-1 basis-40 flex flex-wrap items-center gap-2"
     >
       {chips.map((chip) => (
         <button

@@ -479,6 +479,24 @@ test.describe('catalogue filters', () => {
     const firstTile = await name(page, 1).boundingBox()
     expect((strip?.y ?? 0) + (strip?.height ?? 0)).toBeLessThanOrEqual((firstTile?.y ?? 0) + 1)
 
+    // And they stand in the row of tools itself, next to the sort rather than under it (owner
+    // request): one line, the sort still at the right edge, the two of them siblings.
+    const sortBox = await page.getByRole('combobox', { name: 'Сортировка' }).boundingBox()
+    expect(strip).not.toBeNull()
+    expect(sortBox).not.toBeNull()
+    if (strip && sortBox) {
+      expect(strip.y).toBeLessThan(sortBox.y + sortBox.height)
+      expect(strip.y + strip.height).toBeGreaterThan(sortBox.y)
+      expect(strip.x + strip.width).toBeLessThanOrEqual(sortBox.x + 1)
+    }
+    expect(
+      await page.evaluate(
+        () =>
+          document.querySelector('[aria-label="Активные фильтры"]')?.parentElement ===
+          document.querySelector('select[aria-label="Сортировка"]')?.closest('div')?.parentElement,
+      ),
+    ).toBe(true)
+
     const asked = page.waitForRequest((req) => {
       if (new URL(req.url()).pathname !== '/api/products') return false
       const q = new URL(req.url()).searchParams
@@ -690,16 +708,24 @@ test.describe('catalogue furniture', () => {
           y: panel.scrollHeight - panel.clientHeight,
           x: panel.scrollWidth - panel.clientWidth,
         },
-        lists: lists.map((box) => ({
-          scrolls: box.scrollHeight > box.clientHeight + 1,
-          sideways: box.scrollWidth - box.clientWidth,
-        })),
+        lists: lists.map((box) => {
+          const group = box.closest('details') as HTMLElement
+          const own = box.getBoundingClientRect()
+          const edge = group.getBoundingClientRect()
+          return {
+            scrolls: box.scrollHeight > box.clientHeight + 1,
+            sideways: box.scrollWidth - box.clientWidth,
+            // Where the list ends against where its own category ends, and the gutter its
+            // scrollbar is given.
+            pastRight: Math.round((own.right - edge.right) * 10) / 10,
+            gutter: box.offsetWidth - box.clientWidth,
+          }
+        }),
       }
     })
 
     // Nothing in the filter is a scroll container, so nothing in it can show a scrollbar, and
-    // the page does not run sideways either. The option lists do breathe 6 px past the column —
-    // room so a focus ring is never cut — but where nothing clips, that room is not a scrollbar.
+    // the page does not run sideways either.
     expect(shape.pageOverflowX).toBe(0)
     expect(shape.panelOverflow).toBe('visible/visible')
     expect(shape.panelScroll.y).toBe(0)
@@ -707,6 +733,13 @@ test.describe('catalogue furniture', () => {
     // The one list that outgrows its ten rows scrolls inside itself — and never sideways.
     expect(shape.lists[0].scrolls).toBe(true)
     expect(shape.lists.every((list) => list.sideways === 0)).toBe(true)
+
+    // A list is as wide as the category it belongs to and no wider: it used to hang 6 px past
+    // the group, which put its scrollbar outside the category's measure (owner request). The
+    // gutter the scrollbar needs is reserved in every group, so the rows of a list are one
+    // width whether or not that list happens to scroll.
+    expect(shape.lists.every((list) => Math.abs(list.pastRight) <= 0.5)).toBe(true)
+    expect(shape.lists.every((list) => list.gutter >= 4)).toBe(true)
   })
 
   test('leaves «В наличии» un-folded and draws no spare line in the panel', async ({ page }) => {
@@ -805,6 +838,22 @@ test.describe('quick add under a card', () => {
   const sizeChoice = (page: Page) => page.getByRole('button', { name: /^Объём/ })
   const sizeRow = (page: Page, volume: number) =>
     page.getByRole('option', { name: new RegExp(`^${volume} `) })
+
+  /**
+   * The same three, asked of one card rather than of the grid. A card lets go of its panel on a
+   * grace, and a card lying under a neighbour's open menu can be found hovering it after the
+   * page scrolled under a stationary cursor — for a moment two cards then have a panel, and a
+   * grid-wide question has two answers. `..` is the wrapper that holds both the tile's link and
+   * the panel hung under it.
+   */
+  const addButtonIn = (page: Page, index: number) =>
+    tile(page, index).locator('..').getByRole('button', { name: 'В корзину', exact: true })
+  const sizeChoiceIn = (page: Page, index: number) =>
+    tile(page, index).locator('..').getByRole('button', { name: /^Объём/ })
+  const sizeRowIn = (page: Page, index: number, volume: number) =>
+    tile(page, index)
+      .locator('..')
+      .getByRole('option', { name: new RegExp(`^${volume} `) })
   /** The money line is the last line of the card. */
   const priceLine = (page: Page, index: number) => tile(page, index).locator('p').last()
 
@@ -900,16 +949,17 @@ test.describe('quick add under a card', () => {
     page,
   }) => {
     // p-2 is the two-size product of the set: «от» its cheapest (1 200), 1 230 for 30 мл,
-    // 1 300 for 100 мл.
+    // 1 300 for 100 мл. Everything this card is asked comes from the card: the pointer ends up
+    // inside the menu that covers the card below it, and that one answers too.
     await tile(page, 2).hover()
-    const choice = sizeChoice(page)
+    const choice = sizeChoiceIn(page, 2)
     await expect(choice).toBeVisible()
     await expect(priceLine(page, 2)).toHaveText(fromPrice(1200))
 
     await choice.click()
-    await sizeRow(page, 100).hover()
+    await sizeRowIn(page, 2, 100).hover()
     await expect(priceLine(page, 2)).toHaveText(onePrice(1300))
-    await sizeRow(page, 30).hover()
+    await sizeRowIn(page, 2, 30).hover()
     await expect(priceLine(page, 2)).toHaveText(onePrice(1230))
 
     // Looking is not choosing: the pointer leaves the list and the card promises again.
@@ -917,24 +967,21 @@ test.describe('quick add under a card', () => {
     await expect(priceLine(page, 2)).toHaveText(fromPrice(1200))
 
     // The list is still open, so choosing is one click away.
-    await sizeRow(page, 100).click()
+    await sizeRowIn(page, 2, 100).click()
     await expect(priceLine(page, 2)).toHaveText(onePrice(1300))
 
     // The choice holds while the panel is still in use…
-    await addButton(page).hover()
+    await addButtonIn(page, 2).hover()
     await expect(priceLine(page, 2)).toHaveText(onePrice(1300))
     // …and it is not a hover after all (owner request): the way out of the card takes the
     // panel away and leaves the price alone. The card still says 100 мл.
     await page.mouse.move(4, 4)
     await expect(priceLine(page, 2)).toHaveText(onePrice(1300))
 
-    // The way back finds the offer where the customer left it. The panel of the card that was
-    // left hides on a grace, so for a moment two cards have a panel — this one asks the card
-    // it belongs to, not the grid.
+    // The way back finds the offer where the customer left it — again asked of the card, not of
+    // the grid.
     await tile(page, 2).hover()
-    await expect(
-      tile(page, 2).locator('..').getByRole('button', { name: /^Объём/ }),
-    ).toHaveText(/100\s/)
+    await expect(sizeChoiceIn(page, 2)).toHaveText(/100\s/)
   })
 
   test('fades the panel and its size list in and out instead of snapping to either', async ({

@@ -250,11 +250,19 @@ function Group({
 
       {/*
         `<details>` is the group and carries its name; this box only clips the list to ten
-        rows and gives itself a little horizontal room so the focus ring of the first control
-        is never cut off by the clip.
+        rows. It is as wide as the group and no wider (owner request): its scrollbar, which
+        used to sit 6 px past the group's right edge, now falls inside the group's own measure,
+        and `scrollbar-gutter: stable` reserves that measure whether or not this list is long
+        enough to scroll, so the rows of every group are one width and do not jump when a
+        filter starts to bite.
+
+        The horizontal room a clipped scroll box eats from a focus ring is given back on the
+        left only — that is where the row's one control, the checkbox, sits; nothing is
+        focusable and nothing is drawn flush at the right edge, so the right side has nothing
+        to give room to and stays with the group.
       */}
       <div
-        className={`-mx-1.5 mt-1 overflow-y-auto overscroll-contain px-1.5 pb-4 ${scrollbarSkin}`}
+        className={`-ml-1.5 mt-1 overflow-y-auto overscroll-contain pl-1.5 pb-4 [scrollbar-gutter:stable] ${scrollbarSkin}`}
         style={{ maxHeight: optionsMaxHeight }}
       >
         <div className="flex flex-col">{children}</div>

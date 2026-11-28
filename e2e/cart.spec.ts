@@ -255,11 +255,11 @@ test.describe('cart', () => {
     expect(box?.height ?? 0).toBeLessThan(24)
   })
 
-  test('keeps the row of a cart line readable: photo with its own removal, money in one voice', async ({
+  test('lays a cart line in three sections: what it is, how many, what it costs', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 })
-    // The photograph is what the removal button is measured against, so it has to load.
+    // The photograph anchors the first section, so it has to load.
     await page.route((url) => url.hostname === 'cdn.example', (route) =>
       route.fulfill({
         contentType: 'image/png',
@@ -274,8 +274,10 @@ test.describe('cart', () => {
     const card = row(page, 'Écharde', '50 мл')
     await expect(card).toBeVisible()
 
-    const image = card.locator('img')
-    const remove = card.getByRole('button', { name: 'Удалить Écharde' })
+    const brand = card.getByText('Maison Zoria', { exact: true })
+    const name = card.getByRole('link', { name: 'Écharde', exact: true })
+    const volume = card.getByText('50 мл', { exact: true })
+    const stepper = card.getByRole('spinbutton', { name: 'Количество' })
     const unitLabel = card.getByText('Цена за штуку', { exact: true })
     // Every price on the line is written by the one money element (`Price`): the unit price
     // first, the sum of the line second.
@@ -283,20 +285,63 @@ test.describe('cart', () => {
     await expect(amounts).toHaveCount(2)
     const unitValue = amounts.nth(0)
     const totalValue = amounts.nth(1)
+    const remove = card.getByRole('button', { name: 'Удалить Écharde' })
 
-    const photo = await image.boundingBox()
-    const removal = await remove.boundingBox()
+    const photo = await card.locator('img').boundingBox()
+    const brandBox = await brand.boundingBox()
+    const nameBox = await name.boundingBox()
+    const volumeBox = await volume.boundingBox()
+    const step = await stepper.boundingBox()
     const label = await unitLabel.boundingBox()
     const unit = await unitValue.boundingBox()
-    expect(photo).not.toBeNull()
-    expect(removal).not.toBeNull()
-    expect(label).not.toBeNull()
-    expect(unit).not.toBeNull()
-    if (!photo || !removal || !label || !unit) return
+    const sum = await totalValue.boundingBox()
+    const trash = await remove.boundingBox()
+    const rowBox = await card.boundingBox()
+    for (const box of [
+      photo,
+      brandBox,
+      nameBox,
+      volumeBox,
+      step,
+      label,
+      unit,
+      sum,
+      trash,
+      rowBox,
+    ]) {
+      expect(box).not.toBeNull()
+    }
+    if (!photo || !brandBox || !nameBox || !volumeBox || !step || !label || !unit || !sum || !trash || !rowBox) {
+      return
+    }
 
-    // «Удалить» ends the row, so it lives under the photograph that identifies the row.
-    expect(removal.y).toBeGreaterThan(photo.y + photo.height - 1)
-    expect(Math.abs(removal.x - photo.x)).toBeLessThan(8)
+    // Section 1 · the photograph, and to its right the brand and the name on ONE line — the
+    // brand starts where the name does not, and the two overlap vertically, which is what
+    // "one line" means for a 11 px small-caps and an 18 px serif sitting on one baseline.
+    expect(brandBox.x).toBeLessThan(nameBox.x)
+    expect(brandBox.y).toBeLessThan(nameBox.y + nameBox.height)
+    expect(brandBox.y + brandBox.height).toBeGreaterThan(nameBox.y)
+    // …and the volume on the line under them, because the volume is why this line is not
+    // another line of the same perfume.
+    expect(volumeBox.y).toBeGreaterThan(nameBox.y + nameBox.height - 1)
+
+    // Sections 1, 2, 3, in that order from the left edge to the right one.
+    expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(step.x + 1)
+    expect(step.x + step.width).toBeLessThanOrEqual(label.x + 1)
+    expect(sum.x + sum.width).toBeLessThanOrEqual(trash.x)
+    // The basket is not crowded against the money (owner: "with some spacing").
+    expect(trash.x - (sum.x + sum.width)).toBeGreaterThanOrEqual(12)
+    // and it is the last thing in the row: the row ends where the basket ends.
+    expect(rowBox.x + rowBox.width - (trash.x + trash.width)).toBeLessThan(2)
+
+    // One row, three sections: every section reaches across the middle of the photograph, so
+    // none of them has been pushed under it.
+    const waist = photo.y + photo.height / 2
+    for (const box of [step, sum, trash]) {
+      expect(box.y).toBeLessThan(waist)
+      expect(box.y + box.height).toBeGreaterThan(waist)
+    }
+
     // The label and its number are one thought: they sit on one line.
     expect(Math.abs(unit.y - label.y)).toBeLessThan(unit.height)
 
@@ -314,16 +359,54 @@ test.describe('cart', () => {
     expect(parseFloat(voice.size)).toBeGreaterThan(parseFloat(unitVoice.size))
   })
 
-  test('restacks the lines on a phone without a horizontal scrollbar', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 720 })
-    await openCart(page, [line({ sku: 'p-1-50', quantity: 3 }), line({ sku: 'p-2-30', productId: 'p-2', name: 'Cendre', quantity: 2 })])
+  test('restacks the cart line as the screen narrows, without a horizontal scrollbar', async ({
+    page,
+  }) => {
+    // Where three sections would squeeze the words, the first takes the whole line and the
+    // quantity and the money share the line under it. Where even those two do not fit — they
+    // need 411 px between them — each takes a line of its own.
+    for (const { width, share } of [
+      { width: 768, share: true },
+      { width: 375, share: false },
+    ]) {
+      await page.setViewportSize({ width, height: 720 })
+      await openCart(page, [
+        line({ sku: 'p-1-50', quantity: 3 }),
+        line({ sku: 'p-2-30', productId: 'p-2', name: 'Cendre', quantity: 2 }),
+      ])
 
-    await expect(row(page, 'Écharde', '50 мл')).toBeVisible()
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+      const card = row(page, 'Écharde', '50 мл')
+      await expect(card).toBeVisible()
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      ).toBe(0)
 
-    // The stepper is inside the viewport, not off to the right.
-    const box = await page.getByRole('button', { name: 'Увеличить количество' }).first().boundingBox()
-    expect(box).not.toBeNull()
-    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(375)
+      const parts = await card.evaluate((li) => {
+        const b = (el: Element) => {
+          const r = el.getBoundingClientRect()
+          return { x: r.x, y: r.y, width: r.width, right: r.right, bottom: r.bottom }
+        }
+        return { what: b(li.children[0]), howMany: b(li.children[1]), cost: b(li.children[2]) }
+      })
+
+      // The sections keep their order downwards, and none of them wears on another: at a
+      // phone's width the money on the right would gladly take the room the stepper is
+      // standing in.
+      expect(parts.howMany.y).toBeGreaterThan(parts.what.bottom - 1)
+      if (share) {
+        expect(Math.abs(parts.howMany.y - parts.cost.y)).toBeLessThan(10)
+        expect(parts.howMany.right).toBeLessThanOrEqual(parts.cost.x + 1)
+      } else {
+        expect(parts.cost.y).toBeGreaterThan(parts.howMany.bottom - 1)
+      }
+
+      // The control and the way out are both inside the viewport, not off to the right.
+      const stepper = await card.getByRole('button', { name: 'Увеличить количество' }).boundingBox()
+      expect((stepper?.x ?? 0) + (stepper?.width ?? 0)).toBeLessThanOrEqual(width)
+      const basket = await card.getByRole('button', { name: 'Удалить Écharde' }).boundingBox()
+      expect((basket?.x ?? 0) + (basket?.width ?? 0)).toBeLessThanOrEqual(width)
+    }
   })
 })

@@ -53,9 +53,15 @@ export function CataloguePage() {
         </aside>
 
         <div className="min-w-0">
-          {/* The filter button owns the left edge on phones, the sort sits on the right at
-              every width (it is hidden on lg, so `ml-auto` keeps the sort aligned then too). */}
-          <div className="flex items-end gap-3">
+          {/* One row holds everything that decides what the grid shows: the filter button (the
+              left edge on phones), the filters already chosen — removable where the results
+              they produced are (owner request) — and the sort, always at the right edge (it is
+              hidden on lg, so `ml-auto` keeps the sort aligned then too). The chosen filters
+              take what is left and wrap inside it; on a phone there is not room for all three,
+              so the tags and the sort go to a second line together and the button keeps the
+              first to itself. They are above the empty state as much as above the grid: when
+              nothing matches, this is where the customer sees what to drop. */}
+          <div className="flex flex-wrap items-end gap-3">
             <FilterDialog
               filters={filters}
               facets={facets.data}
@@ -65,13 +71,9 @@ export function CataloguePage() {
               onChange={update}
               onReset={reset}
             />
+            <ActiveFilters filters={filters} onToggle={toggle} onChange={update} />
             <SortSelect sort={activeSort(filters)} onChange={(sort) => update({ sort })} />
           </div>
-
-          {/* Chosen filters, as removable tags, between the tools and the results they produced.
-              Above the empty state too: when nothing matches, this is where the customer sees
-              what to drop. */}
-          <ActiveFilters filters={filters} onToggle={toggle} onChange={update} />
 
           {showError ? (
             <div className="mt-8">

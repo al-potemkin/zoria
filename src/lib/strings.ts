@@ -207,7 +207,7 @@ export const strings = {
     decrease: 'Уменьшить количество',
     increase: 'Увеличить количество',
     lineTotal: 'Сумма',
-    remove: 'Удалить',
+    /** The basket at the end of a line is drawn as an icon; this is its name to a screen reader. */
     removeNamed: 'Удалить {name}',
     priceChanged: 'Цена изменилась',
     /** Why a line is marked; the line always stays until the user removes it. */
