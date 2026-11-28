@@ -223,8 +223,24 @@ test.describe('catalogue', () => {
     await expect(tile(page, 1)).not.toContainText(/от\s/)
     // Several variants: only the cheapest is known before the customer opens the product.
     await expect(tile(page, 2).getByText(fromPrice(1200))).toBeVisible()
-    // inStock=false: the product stays in the grid and is marked as unavailable.
-    await expect(tile(page, 7)).toContainText('Нет в наличии')
+    // inStock=false: the product stays in the grid and says so **on its photograph** — once, and
+    // inside the picture's own box rather than as another line under the name. A perfume that
+    // cannot be ordered is offered without a price.
+    const soldOut = tile(page, 7)
+    const plate = soldOut.getByText('Нет в наличии')
+    await expect(plate).toHaveCount(1)
+    // p-7 would wear 1 700 ₴ if it could be ordered.
+    await expect(soldOut).not.toContainText(onePrice(1700))
+    const picture = await soldOut.locator('img').boundingBox()
+    const mark = await plate.boundingBox()
+    expect(picture).not.toBeNull()
+    expect(mark).not.toBeNull()
+    if (picture && mark) {
+      expect(mark.x).toBeGreaterThanOrEqual(picture.x)
+      expect(mark.y).toBeGreaterThanOrEqual(picture.y)
+      expect(mark.x + mark.width).toBeLessThanOrEqual(picture.x + picture.width)
+      expect(mark.y + mark.height).toBeLessThanOrEqual(picture.y + picture.height)
+    }
 
     // The whole tile is one link to the product page.
     await tile(page, 2).click()

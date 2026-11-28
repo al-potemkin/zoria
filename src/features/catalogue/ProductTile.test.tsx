@@ -98,11 +98,30 @@ describe('ProductTile', () => {
     expect(screen.queryByText(new RegExp(strings.catalogue.ml))).not.toBeInTheDocument()
   })
 
-  it('marks an out-of-stock product but keeps it a working link', () => {
+  it('marks an out-of-stock product on its photograph and keeps the card a working link', () => {
     renderTile({ ...tile, inStock: false })
 
-    expect(screen.getByText(strings.catalogue.inStockPlate)).toBeInTheDocument()
+    const plate = screen.getByText(strings.catalogue.inStockPlate)
+    // The photograph carries the availability, so the price line gives way to it: the card
+    // says «Нет в наличии» once, not once under the name and once again on the picture.
+    expect(screen.getAllByText(strings.catalogue.inStockPlate)).toHaveLength(1)
+    // It lies over the picture: the box it sits in is the one that holds the photograph.
+    expect(plate.parentElement?.contains(screen.getByRole('img'))).toBe(true)
+    // The card is one link whose text is replaced by its accessible name, so the name carries
+    // the state as well — the plate alone would be a picture of a word.
+    expect(screen.getByRole('link')).toHaveAccessibleName(
+      `Maison Zoria Écharde, ${strings.catalogue.outOfStockOption}`,
+    )
+    // And a perfume that cannot be ordered is offered without a price.
+    expect(screen.queryByText(new RegExp(strings.catalogue.fromPrice))).not.toBeInTheDocument()
     expect(screen.getByRole('link')).toHaveAttribute('href', '/products/p-1')
+  })
+
+  it('names a card that can be bought by nothing but the perfume itself', () => {
+    renderTile(tile)
+
+    expect(screen.getByRole('link')).toHaveAccessibleName('Maison Zoria Écharde')
+    expect(screen.queryByText(strings.catalogue.inStockPlate)).not.toBeInTheDocument()
   })
 
   it('renders no price line when the backend sent no price', () => {

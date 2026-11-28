@@ -140,7 +140,8 @@ export const strings = {
     },
     fromPrice: 'от',
     inStockPlate: 'Нет в наличии',
-    /** A volume inside the quick-add menu that cannot be ordered right now. */
+    /** What cannot be ordered right now, in the middle of a sentence: a volume the quick-add
+     *  menu leaves out, and the tail of an unavailable card's accessible name. */
     outOfStockOption: 'нет в наличии',
     /** The hover panel could not read the product; the tile itself still opens. */
     quickAddFailed: 'Объёмы сейчас не загрузились',

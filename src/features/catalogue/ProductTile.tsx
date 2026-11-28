@@ -38,8 +38,9 @@ type ProductTileProps = {
  *
  * The caption is one two-line block reading «Brand Name». The price is the last line, set to
  * the left directly under the name. «от» appears only when several volumes hide several
- * prices and nothing has been picked; when nothing can be bought, the availability sentence
- * takes the price's place — stated once, not twice.
+ * prices and nothing has been picked; when nothing can be bought, the price line gives way to
+ * the plate on the photograph — the availability of a perfume is said **once**, and the
+ * photograph is where the eye already is.
  *
  * The price is the price of the card as a whole until the panel is asked for a size: hovering
  * a size in the list wears that size's price, choosing one keeps it, and with nothing
@@ -105,18 +106,25 @@ export function ProductTile({
     .replace('{name}', tile.name)
     .replace('{brand}', tile.brand)
 
+  /* The card is one link and this name stands in for its whole text (the caption mixes brand,
+     name and price), so whatever the card says with its eyes has to be said here too —
+     otherwise assistive tech never hears that nothing can be ordered. */
+  const cardName = `${tile.brand} ${tile.name}`.trim()
+  const accessibleName = inactive
+    ? `${cardName}, ${strings.catalogue.outOfStockOption}`
+    : cardName
+
   const pinned = preview ?? chosen
   const manyVolumes = tile.volumes.length > 1
   const value = pinned ? pinned.price : tile.fromPrice
-  const money = inactive ? (
-    strings.catalogue.inStockPlate
-  ) : value === undefined ? null : (
-    <Price
-      value={value}
-      prefix={!pinned && manyVolumes ? strings.catalogue.fromPrice : undefined}
-      className="text-accent"
-    />
-  )
+  const money =
+    inactive || value === undefined ? null : (
+      <Price
+        value={value}
+        prefix={!pinned && manyVolumes ? strings.catalogue.fromPrice : undefined}
+        className="text-accent"
+      />
+    )
 
   return (
     <div
@@ -132,15 +140,26 @@ export function ProductTile({
     >
       <Link
         to={`/products/${tile.id}`}
-        aria-label={`${tile.brand} ${tile.name}`.trim()}
+        aria-label={accessibleName}
         className={`flex flex-1 flex-col ${inactive ? 'text-muted' : 'text-ink'}`}
       >
-        <ProductImage
-          ratio="square"
-          src={tile.image}
-          alt={alt}
-          className={`transition-opacity ${inactive ? 'opacity-45' : 'group-hover:opacity-90'}`}
-        />
+        {/* The photograph carries the availability: a perfume that cannot be ordered says so on
+            the picture it is sold by. The plate lies over the image, it is not part of it —
+            `ProductImage` knows about loading and failure, not about stock — and it keeps its
+            full colour while the picture behind it is dimmed. */}
+        <div className="relative">
+          <ProductImage
+            ratio="square"
+            src={tile.image}
+            alt={alt}
+            className={`transition-opacity ${inactive ? 'opacity-45' : 'group-hover:opacity-90'}`}
+          />
+          {inactive ? (
+            <span className="absolute left-2 top-2 max-w-[calc(100%-1rem)] rounded-sm border border-sand bg-ivory/90 px-2 py-1 text-center text-[11px] uppercase leading-snug tracking-[0.14em] text-muted">
+              {strings.catalogue.inStockPlate}
+            </span>
+          ) : null}
+        </div>
 
         {/* What the caption may take: in a grid, two reserved lines, so a short name does not
             lift its price out of the row's line. Where no row has to be aligned, the price
@@ -162,7 +181,8 @@ export function ProductTile({
         {/* A resting tile shows the price of the cheapest volume the backend reports for it,
             with «от» in front when the perfume has several volumes and therefore several
             prices. A hovered or chosen size replaces that with one real price. Nothing is
-            computed here: every number comes from the server. */}
+            computed here: every number comes from the server. A perfume that cannot be bought
+            gets no line at all — the plate on the photograph already says why. */}
         {money ? (
           <p className="flex items-baseline gap-2 pt-1 text-sm text-muted">{money}</p>
         ) : null}
