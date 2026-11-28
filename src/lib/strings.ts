@@ -224,19 +224,116 @@ export const strings = {
     lineLimitReached: 'В корзине не больше 50 товаров. Удалите лишнее и попробуйте ещё раз.',
   },
 
+  /**
+   * Order page (F8). The seven status labels below are the whole `status` enum of
+   * `OrderResponse`; the module that maps them is `features/orders/order-status.ts`
+   * (requirements §1). A status the app has not met keeps its own spelling.
+   */
+  order: {
+    title: 'Заказ',
+    /** `201` means created, not paid (AGENTS.md §7). */
+    created: 'Заказ создан',
+    idLabel: 'Номер заказа',
+    statusLabel: 'Статус',
+    total: 'Сумма заказа',
+    /** What a status the frontend does not know is called: the raw value, in a neutral line. */
+    unknownStatus: 'Статус: {status}',
+    status: {
+      AWAITING_PAYMENT: 'Ожидает оплаты',
+      PAID: 'Оплачен',
+      SHIPPED: 'Отправлен',
+      RETURN_REQUESTED: 'Возврат запрошен',
+      RETURNED: 'Возвращён',
+      CANCELLED: 'Отменён',
+      EXPIRED: 'Срок оплаты истёк',
+    },
+    /** The owner's wording; the only explanation the frontend is allowed to give. */
+    expiresHint: 'Заказ будет отменён, если не оплатить до {date}.',
+    refresh: 'Обновить',
+    /** Announced while a deliberate refresh is in flight. */
+    refreshing: 'Обновляем статус заказа',
+    loading: 'Загружаем заказ…',
+    notFoundTitle: 'Заказ не найден',
+    notFoundHint: 'Проверьте номер заказа или откройте его из списка в кабинете.',
+    items: 'Состав заказа',
+    /** «2 × 1 500 ₴» — how the line total under it was made. */
+    linePrice: '{quantity} × {price}',
+    sku: 'Артикул',
+    volume: '{volume} мл',
+    delivery: 'Доставка',
+    recipient: 'Получатель',
+    phone: 'Телефон',
+    city: 'Город',
+    address: 'Адрес',
+    cancel: 'Отменить заказ',
+    requestReturn: 'Запросить возврат',
+    /** Both actions are confirmed first: a click must never decide on its own. */
+    confirm: {
+      cancelTitle: 'Отменить этот заказ?',
+      cancelHint: 'Заказ будет отменён. Вернуть его обратно не получится.',
+      returnTitle: 'Запросить возврат?',
+      returnHint: 'Менеджер проверит запрос и свяжется с вами.',
+      reject: 'Отмена',
+    },
+    /** Dev builds only: the payment stub, never in a production bundle (requirements §1). */
+    devPay: 'Оплатить (тест)',
+    devPayHint: 'Тестовая оплата отправлена. Статус обновится через несколько секунд.',
+  },
+
+  /**
+   * Cabinet (F9). Every field of `ProfileResponse` and `AddressResponse` is optional in the
+   * contract, so an empty value is a normal state and is shown as «Не указано», never as a
+   * validation failure.
+   */
+  account: {
+    title: 'Кабинет',
+    profile: 'Профиль',
+    address: 'Адрес доставки',
+    history: 'Мои заказы',
+    edit: 'Изменить',
+    cancelEdit: 'Отменить',
+    save: 'Сохранить',
+    saving: 'Сохраняем…',
+    /** Announced once the PUT came back; the values on screen are the ones the server sent. */
+    saved: 'Изменения сохранены',
+    fields: {
+      firstName: 'Имя',
+      lastName: 'Фамилия',
+      email: 'Email',
+      phone: 'Телефон',
+      city: 'Город',
+      addressLine: 'Адрес',
+      postalCode: 'Индекс',
+    },
+    /** The contract only says "E.164"; an example is the honest hint. */
+    phoneHint: 'В формате +380501234567',
+    /** The rule fixed in the requirements: «+» and from 8 to 12 digits. */
+    phoneError: 'Телефон начинается с + и содержит от 8 до 12 цифр',
+    addressEmpty: 'Адрес ещё не сохранён',
+    addressEmptyHint: 'Добавьте адрес, чтобы не вводить его при каждом заказе.',
+    /** Clearing is allowed (requirements). It is a write, so it is confirmed like one. */
+    clearAddress: 'Очистить адрес',
+    clearAddressTitle: 'Очистить адрес?',
+    clearAddressHint: 'Придётся вводить адрес заново при оформлении заказа.',
+    profileLoading: 'Загружаем профиль…',
+    historyLoading: 'Загружаем заказы…',
+    historyEmpty: 'Заказов пока нет',
+    historyEmptyHint: 'Заказ появится здесь, как только вы его оформите.',
+    toCatalogue: 'Смотреть каталог',
+    placedOn: 'Оформлен',
+    /** Row of the history list: «6 500 ₴» is what closes the line, the link is the whole row. */
+    openOrder: 'Открыть заказ',
+    pagination: 'Постраничная навигация по заказам',
+    page: 'Страница {current} из {total}',
+    prevPage: 'Назад',
+    nextPage: 'Вперёд',
+  },
+
   /** Placeholder copy for the F1 shell; each stage replaces its own page. */
   pages: {
     checkout: {
       title: 'Оформление заказа',
       note: 'Оформление заказа — этап F7.',
-    },
-    order: {
-      title: 'Заказ',
-      note: 'Страница заказа — этап F8.',
-    },
-    account: {
-      title: 'Кабинет',
-      note: 'Профиль, адрес и история заказов — этап F9.',
     },
     notFound: {
       title: 'Страница не найдена',

@@ -43,3 +43,24 @@ export function formatDate(value: string | number | Date | null | undefined): st
 
   return dateFormatter.format(date)
 }
+
+const dateTimeFormatter = new Intl.DateTimeFormat('ru-RU', {
+  day: 'numeric',
+  month: 'long',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+/**
+ * A moment, not only a day. The payment deadline of an order is a window of minutes, so the
+ * date alone would ask the customer to pay «до 5 декабря» for a window that closed long ago.
+ * Kept in this module for the same reason as everything else: one place formats dates.
+ */
+export function formatDateTime(value: string | number | Date | null | undefined): string {
+  if (value === null || value === undefined || value === '') return ''
+
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+
+  return dateTimeFormatter.format(date)
+}
