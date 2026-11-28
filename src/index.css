@@ -169,6 +169,52 @@
       color: var(--color-accent);
     }
   }
+
+  /* A pop-up that is faded in and out (owner request): the quick-add panel under a catalogue
+     card and the size list inside it.
+
+     `visibility` is transitioned with `opacity` on purpose. A transition of it is discrete:
+     heading for `hidden` it keeps the element on screen until the last frame of the fade has
+     been drawn and only then takes it out of the page, heading for `visible` it lets the
+     element in at once. Listing only `opacity` — which is the obvious thing to do, and what
+     this did before — flips `visibility: hidden` in the same instant the class changes, so the
+     way out is never seen: the panel is simply gone.
+
+     `@starting-style` below is the same courtesy on the way in, for a node the page creates
+     at the moment it opens: without it the element is inserted already at full opacity, there
+     is no first frame to travel from, and the pop-up jumps. It costs nothing when the node is
+     already in the page — the class change then transitions from wherever it stood.
+
+     The duration is the one the whole app moves with. The JavaScript that decides how long a
+     closed pop-up stays in the DOM reads the same number (`fadeMs` in
+     `src/components/ui/useFadePresence.ts`) and the two are kept in step by hand. */
+  .fade-pop {
+    transition:
+      opacity var(--default-transition-duration) var(--default-transition-timing-function),
+      visibility var(--default-transition-duration) linear;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fade-pop {
+      transition: none;
+    }
+  }
+}
+
+/* The first frame of the way in — written outside every `@layer` on purpose.
+
+   A starting style competes in the very same cascade as the style it travels to. While this
+   rule sat in `@layer components`, the `opacity-100` utility on the same element outranked
+   it, the pop-up started at full opacity like anything else, and there was nothing left to
+   animate (measured: `getAnimations()` empty, `opacity: 1` in the first frame after the
+   hover). Unlayered declarations beat every layer, so this one is heard.
+
+   It only ever says where a fade starts, never where it ends: the closed state stays the
+   `opacity-0` utility's to decide. */
+@starting-style {
+  .fade-pop {
+    opacity: 0;
+  }
 }
 
 @layer base {

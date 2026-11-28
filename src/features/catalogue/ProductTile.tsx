@@ -62,6 +62,8 @@ export function ProductTile({
   /** Size the customer chose; it is theirs until they choose another (see `hide`). */
   const [chosen, setChosen] = useState<ProductVariantView | null>(null)
   const grace = useRef<number | null>(null)
+  const card = useRef<HTMLAnchorElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
 
   const inactive = !tile.inStock
   const open = resting && !inactive
@@ -82,11 +84,27 @@ export function ProductTile({
     setSeen(true)
   }
 
+  /**
+   * A panel that is closing is closed for a keyboard, a screen reader and a pointer from the
+   * first frame of its fade (`aria-hidden`, `pointer-events-none`), so it must not be holding
+   * the focus while it fades. What the arrows or the click had landed on goes back to the
+   * card — the thing the customer can still see. Before the panel learned to fade, the browser
+   * did this by itself at the moment `visibility` was switched off; the fade only moved that
+   * moment to the end of the animation.
+   */
+  const releaseFocus = () => {
+    const focused = document.activeElement
+    if (focused !== document.body && panel.current?.contains(focused)) {
+      card.current?.focus({ preventScroll: true })
+    }
+  }
+
   /** The pointer may only be passing through the gap on its way to the panel. */
   const hide = () => {
     if (grace.current !== null) return
     grace.current = window.setTimeout(() => {
       grace.current = null
+      releaseFocus()
       setResting(false)
       // Looking is not choosing, so the price the pointer was wearing is given back — while
       // the size that was *chosen* is kept (owner request): the panel that comes back finds
@@ -102,6 +120,7 @@ export function ProductTile({
     }
     setResting(false)
     setPreview(null)
+    releaseFocus()
   }
 
   const alt = strings.catalogue.imageAlt
@@ -141,6 +160,7 @@ export function ProductTile({
       }}
     >
       <Link
+        ref={card}
         to={`/products/${tile.id}`}
         aria-label={accessibleName}
         className={`flex flex-1 flex-col ${inactive ? 'text-muted' : 'text-ink'}`}
@@ -193,8 +213,14 @@ export function ProductTile({
         // `pt-2` is the distance to the card, but inside the panel's own box: the cursor can
         // travel it without the panel deciding the card was left.
         <div
-          className={`absolute inset-x-0 top-full z-30 pt-2 transition-opacity duration-200 motion-reduce:transition-none pointer-coarse:hidden ${
-            open ? 'visible opacity-100' : 'invisible opacity-0'
+          ref={panel}
+          // The panel fades in and out (owner request) — see `.fade-pop` in `src/index.css`.
+          // `aria-hidden` and `pointer-events-none` follow `open` and not the animation: the
+          // moment the card is let go the offer is over for a keyboard, a screen reader and a
+          // click, whatever the last frames are still drawing.
+          aria-hidden={!open}
+          className={`fade-pop pointer-coarse:hidden absolute inset-x-0 top-full z-30 pt-2 ${
+            open ? 'visible opacity-100' : 'invisible opacity-0 pointer-events-none'
           }`}
         >
           <div className="border border-sand bg-ivory p-3 shadow-soft">

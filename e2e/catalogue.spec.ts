@@ -808,6 +808,29 @@ test.describe('quick add under a card', () => {
   /** The money line is the last line of the card. */
   const priceLine = (page: Page, index: number) => tile(page, index).locator('p').last()
 
+  /**
+   * What the browser is doing to a pop-up at this instant: the opacity it is caught at, the
+   * visibility and clickability it really has, the seconds it is running, and the names of the
+   * transitions it is running on the node (`getAnimations` answers with the live ones, not with
+   * the stylesheet). `null` when the node has left the page.
+   */
+  const fadeState = (page: Page, selector: string) =>
+    page.evaluate((css) => {
+      const node = document.querySelector<HTMLElement>(css)
+      if (!node) return null
+      const style = getComputedStyle(node)
+      return {
+        opacity: Number(style.opacity),
+        visibility: style.visibility,
+        pointerEvents: style.pointerEvents,
+        seconds: Number.parseFloat(style.transitionDuration) || 0,
+        running: node
+          .getAnimations()
+          .map((animation) => (animation as { transitionProperty?: string }).transitionProperty)
+          .filter((name): name is string => Boolean(name)),
+      }
+    }, selector)
+
   test('writes the one size as a fact on the card that has nothing to choose', async ({
     page,
   }) => {
@@ -914,6 +937,71 @@ test.describe('quick add under a card', () => {
     ).toHaveText(/100\s/)
   })
 
+  test('fades the panel and its size list in and out instead of snapping to either', async ({
+    page,
+  }) => {
+    // A fade has a middle; a jump does not. Each pop-up is caught about 40 ms into a 200 ms
+    // transition — the browser is asked what it is actually running on the node, not what the
+    // stylesheet promises.
+    const card = await tile(page, 2).boundingBox()
+    expect(card).not.toBeNull()
+
+    // In, the panel: this hover is the moment the node is created, so the browser is given a
+    // transparent frame to travel from (`@starting-style`) instead of a box born at full
+    // opacity.
+    await page.mouse.move(card!.x + card!.width / 2, card!.y + card!.height / 2)
+    await page.waitForTimeout(40)
+    const panelIn = await fadeState(page, 'div.fade-pop')
+    expect(panelIn).not.toBeNull()
+    expect(panelIn!.seconds).toBeGreaterThan(0)
+    expect(panelIn!.running).toContain('opacity')
+    expect(panelIn!.opacity).toBeLessThan(1)
+    expect(panelIn!.visibility).toBe('visible')
+
+    const choice = sizeChoice(page)
+    await expect(choice).toBeVisible()
+
+    // In, the size list: mounted by the same click that opens it, and fading from that frame.
+    await choice.click()
+    await page.waitForTimeout(40)
+    const listIn = await fadeState(page, '[role="listbox"]')
+    expect(listIn).not.toBeNull()
+    expect(listIn!.running).toContain('opacity')
+    expect(listIn!.opacity).toBeLessThan(1)
+    await expect(page.getByRole('listbox')).toBeVisible()
+
+    // Out, the size list: closed for the customer in the first frame — no listbox in the page
+    // for a keyboard or a screen reader, nothing to click — and still drawn on its way out.
+    await choice.click()
+    await expect(page.getByRole('listbox')).toHaveCount(0)
+    await page.waitForTimeout(40)
+    const listOut = await fadeState(page, '[role="listbox"]')
+    expect(listOut).not.toBeNull()
+    expect(listOut!.running).toContain('opacity')
+    expect(listOut!.opacity).toBeGreaterThan(0)
+    expect(listOut!.opacity).toBeLessThan(1)
+    expect(listOut!.pointerEvents).toBe('none')
+
+    // …and when the fade has had its time, the node has left the page.
+    await expect
+      .poll(() => fadeState(page, '[role="listbox"]'), { timeout: 2_000 })
+      .toBeNull()
+
+    // Out, the panel: a card lets go of the cursor on a grace (160 ms) and only then starts to
+    // fade, so this samples the middle of the fade itself.
+    await page.mouse.move(4, 4)
+    await page.waitForTimeout(230)
+    const panelOut = await fadeState(page, 'div.fade-pop')
+    expect(panelOut).not.toBeNull()
+    expect(panelOut!.running).toContain('opacity')
+    expect(panelOut!.opacity).toBeGreaterThan(0)
+    expect(panelOut!.opacity).toBeLessThan(1)
+    expect(panelOut!.pointerEvents).toBe('none')
+
+    // The offer is over for the keyboard and the screen reader too, not only for the eye.
+    await expect(addButton(page)).toBeHidden()
+  })
+
   test('opens the same offer to the keyboard, and prices what the arrows walk over', async ({
     page,
   }) => {
@@ -989,5 +1077,38 @@ test.describe('quick add under a card', () => {
     await expect(sizeChoice(page)).toHaveCount(0)
     // The card is still a way to the product page, which explains the situation.
     await expect(tile(page, 7)).toBeVisible()
+  })
+
+  // A fade is a nicety, never a gate. With motion turned down the panel and its size list still
+  // have to open, stay reachable and add — content does not hide behind an animation the
+  // customer asked not to run.
+  test.describe('with motion turned down', () => {
+    test.use({ reducedMotion: 'reduce' })
+
+    test('opens the panel and its size list without a fade, and still adds', async ({ page }) => {
+      const card = await tile(page, 2).boundingBox()
+      expect(card).not.toBeNull()
+      await page.mouse.move(card!.x + card!.width / 2, card!.y + card!.height / 2)
+
+      await expect(sizeChoice(page)).toBeVisible()
+      // Motion turned down means nothing is being timed: the pop-up is simply there, at full
+      // opacity, on the frame it appears.
+      const panel = await fadeState(page, 'div.fade-pop')
+      expect(panel).not.toBeNull()
+      expect(panel!.opacity).toBe(1)
+      expect(panel!.seconds).toBeLessThan(0.01)
+
+      await sizeChoice(page).click()
+      await expect(sizeRow(page, 30)).toHaveAttribute('aria-selected', 'true')
+      const list = await fadeState(page, '[role="listbox"]')
+      expect(list).not.toBeNull()
+      expect(list!.opacity).toBe(1)
+      expect(list!.seconds).toBeLessThan(0.01)
+
+      await addButton(page).click()
+      await expect(page.getByRole('link', { name: /Корзина/ }).first()).toContainText(
+        '1 товар в корзине',
+      )
+    })
   })
 })

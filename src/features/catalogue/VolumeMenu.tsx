@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 import { strings } from '@/lib/strings'
+import { useFadePresence } from '@/components/ui/useFadePresence'
 import { scrollbarSkin } from '@/features/catalogue/filter-styles'
 import { volumeLabel } from '@/features/product-details/mappers'
 import type { ProductVariantView } from '@/features/product-details/mappers'
@@ -30,9 +31,16 @@ type VolumeMenuProps = {
  * The list is a `listbox` with focusable rows — arrow keys move, Enter or Space chooses, and
  * Escape goes back to the button. Sizes that are not in stock are not in the list at all
  * (owner request): the card says «Нет в наличии» about the perfume when none of them are.
+ *
+ * It fades in and out (owner request), so it is not mounted on `open` but on
+ * `useFadePresence(open)`: a closed list spends its last 200 ms in the page, drawing them at
+ * zero opacity, and leaves when the fade is over. `aria-hidden` and `pointer-events-none`
+ * follow `open`, never the mount — the moment the list is closed it has stopped existing for
+ * a keyboard, a screen reader or a click, whatever the animation is still doing.
  */
 export function VolumeMenu({ variants, value, onChange, onPreview }: VolumeMenuProps) {
   const [open, setOpen] = useState(false)
+  const mounted = useFadePresence(open)
   const listId = useId()
   const button = useRef<HTMLButtonElement>(null)
   const rows = useRef(new Map<string, HTMLLIElement>())
@@ -154,14 +162,20 @@ export function VolumeMenu({ variants, value, onChange, onPreview }: VolumeMenuP
         }`}
       />
 
-      {open ? (
+      {mounted ? (
         <ul
           id={listId}
           role="listbox"
           aria-label={strings.product.volumeLabel}
+          // The fade keeps the box in the page; this is what says it is closed. A row that the
+          // keyboard had put its focus on is blurred by the browser when the list is finally
+          // taken out of the DOM, exactly as it was before the list learned to fade.
+          aria-hidden={!open}
           // Downwards, tight against the button, and long enough lists scroll inside the list
           // instead of pushing the card's neighbours away.
-          className={`absolute inset-x-0 top-full z-40 mt-0.5 max-h-44 overflow-y-auto border border-sand bg-ivory py-1 shadow-soft ${scrollbarSkin}`}
+          className={`fade-pop absolute inset-x-0 top-full z-40 mt-0.5 max-h-44 overflow-y-auto border border-sand bg-ivory py-1 shadow-soft ${scrollbarSkin} ${
+            open ? 'visible opacity-100' : 'invisible opacity-0 pointer-events-none'
+          }`}
         >
           {variants.map((variant) => {
             const selected = variant.sku === value.sku
