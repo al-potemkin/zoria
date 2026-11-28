@@ -900,9 +900,18 @@ test.describe('quick add under a card', () => {
     // The choice holds while the panel is still in use…
     await addButton(page).hover()
     await expect(priceLine(page, 2)).toHaveText(onePrice(1300))
-    // …and the card goes back to the backend's price once the pointer lets go of it.
+    // …and it is not a hover after all (owner request): the way out of the card takes the
+    // panel away and leaves the price alone. The card still says 100 мл.
     await page.mouse.move(4, 4)
-    await expect(priceLine(page, 2)).toHaveText(fromPrice(1200))
+    await expect(priceLine(page, 2)).toHaveText(onePrice(1300))
+
+    // The way back finds the offer where the customer left it. The panel of the card that was
+    // left hides on a grace, so for a moment two cards have a panel — this one asks the card
+    // it belongs to, not the grid.
+    await tile(page, 2).hover()
+    await expect(
+      tile(page, 2).locator('..').getByRole('button', { name: /^Объём/ }),
+    ).toHaveText(/100\s/)
   })
 
   test('opens the same offer to the keyboard, and prices what the arrows walk over', async ({

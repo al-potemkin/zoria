@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { strings } from '@/lib/strings'
 import { useProductDetail } from '@/features/product-details/queries'
@@ -17,11 +18,12 @@ type TileQuickAddProps = {
   /** The size the pointer is on in the list, or `null` — the card wears that price. */
   onPreview: (variant: ProductVariantView | null) => void
   /**
-   * The size the customer chose during this visit of the card, `null` before that. The card
-   * owns it and forgets it when the pointer lets go: the offer of a card belongs to the
-   * moment the customer is looking at it, not to the whole session.
+   * The size the customer chose for this card, `null` before that. The card owns it and keeps
+   * it (owner request): the panel that hides and comes back, and the price the card wears,
+   * both stay on the size that was chosen — while the card is on the page.
    */
   chosen: ProductVariantView | null
+  /** The card is now set to this size — by the customer's choice, or by what the shop can ship. */
   onPick: (variant: ProductVariantView) => void
 }
 
@@ -47,6 +49,20 @@ type TileQuickAddProps = {
 export function TileQuickAdd({ tile, onPreview, chosen, onPick }: TileQuickAddProps) {
   const detail = useProductDetail(tile.id)
 
+  const product = detail.data ? toProductView(detail.data) : null
+  const buyable = product ? product.variants.filter(canAdd) : []
+  const offered = resolveVariant(buyable, chosen?.sku ?? null)
+  // The size the panel sells. A choice the shop can no longer ship is not a choice, so the
+  // panel falls back to the first size it can sell — and tells the card the same below.
+  const variant: ProductVariantView | null = canAdd(offered) ? offered : (buyable[0] ?? null)
+
+  // The card keeps the size it was given (owner request); the one thing allowed to change its
+  // mind is the backend. When the chosen size has gone out of stock, the card stops wearing a
+  // price for a perfume nobody can order and wears the one the panel is actually offering.
+  useEffect(() => {
+    if (chosen && variant && chosen.sku !== variant.sku) onPick(variant)
+  }, [chosen, variant, onPick])
+
   if (detail.isPending) {
     return (
       <div className="flex flex-col gap-1" aria-busy="true">
@@ -56,22 +72,14 @@ export function TileQuickAdd({ tile, onPreview, chosen, onPick }: TileQuickAddPr
     )
   }
 
-  const product = toProductView(detail.data)
-
   if (detail.isError || !product) {
     // The tile below still opens, so this is a note and not a dead end.
     return <p className="text-xs text-muted">{strings.catalogue.quickAddFailed}</p>
   }
 
-  const variants = product.variants
-  const buyable = variants.filter(canAdd)
-
-  if (buyable.length === 0) {
+  if (!variant) {
     return <p className="text-sm text-muted">{strings.catalogue.inStockPlate}</p>
   }
-
-  const offered = resolveVariant(buyable, chosen?.sku ?? null)
-  const variant = canAdd(offered) ? offered : buyable[0]
 
   return (
     // The group's name is the product: inside a grid, «В корзину» has to be answered by

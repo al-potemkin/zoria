@@ -1,10 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProductDetailDto } from '@/features/product-details/api'
 import { useProductDetail } from '@/features/product-details/queries'
 import { ProductTile } from '@/features/catalogue/ProductTile'
 import type { CatalogueTile } from '@/features/catalogue/mappers'
+import { volumeLabel } from '@/features/product-details/mappers'
 import { useCartStore } from '@/features/cart/cart-store'
 import { formatPrice } from '@/lib/format'
 import { strings } from '@/lib/strings'
@@ -196,7 +197,7 @@ describe('ProductTile — quick add under the card', () => {
     ).toBeInTheDocument()
   })
 
-  it('keeps the price of the size that was chosen', async () => {
+  it('keeps the chosen size and its price after the card was left, and finds them again on return', async () => {
     renderTile(tile)
     const card = restOnCard()
     fireEvent.click(await screen.findByRole('button', { name: /^Объём/ }))
@@ -204,12 +205,52 @@ describe('ProductTile — quick add under the card', () => {
 
     expect(screen.getByText(textIs(formatPrice(4500)))).toBeInTheDocument()
 
-    // The choice belonged to this visit of the card: leaving it returns the card to the
-    // price the backend reports for the product as a whole.
+    // A choice is a decision, not a hover (owner request): leaving the card takes the panel
+    // away and gives nothing else back — neither the size nor the price it wears.
     fireEvent.pointerLeave(card)
+    await new Promise((resolve) => window.setTimeout(resolve, 200))
+
+    expect(screen.getByText(textIs(formatPrice(4500)))).toBeInTheDocument()
     expect(
-      await screen.findByText(textIs(`${strings.catalogue.fromPrice} ${formatPrice(3200)}`)),
+      screen.queryByText(textIs(`${strings.catalogue.fromPrice} ${formatPrice(3200)}`)),
+    ).toBeNull()
+
+    // The panel that comes back stands on the size the customer left it on.
+    restOnCard()
+    expect(
+      await screen.findByRole('button', {
+        name: `${strings.product.volumeLabel}: ${volumeLabel(50)}`,
+      }),
     ).toBeInTheDocument()
+  })
+
+  it('gives up a chosen size the shop can no longer ship and wears the one it can', async () => {
+    const view = renderTile(tile)
+    restOnCard()
+    fireEvent.click(await screen.findByRole('button', { name: /^Объём/ }))
+    fireEvent.click(screen.getByRole('option', { name: /^50 / }))
+    expect(screen.getByText(textIs(formatPrice(4500)))).toBeInTheDocument()
+
+    // The backend is the one allowed to take the promise away (AGENTS.md §6: it is eventually
+    // consistent): the chosen size has been bought out, so the card must stop wearing a price
+    // for a size nobody can order.
+    mockDetail({
+      data: product({
+        variants: [
+          { sku: 'p1-30', volumeMl: 30, price: 3200, active: true, inStock: true },
+          { sku: 'p1-50', volumeMl: 50, price: 4500, active: true, inStock: false },
+        ],
+      }),
+    })
+    view.rerender(
+      <MemoryRouter>
+        <ProductTile tile={tile} />
+      </MemoryRouter>,
+    )
+
+    await waitFor(() => expect(screen.getByText(textIs(formatPrice(3200)))).toBeInTheDocument())
+    expect(screen.queryByText(textIs(formatPrice(4500)))).toBeNull()
+    expect(screen.getByText(volumeLabel(30))).toBeInTheDocument()
   })
 
   it('is only a way to the product where the card is asked to be', async () => {

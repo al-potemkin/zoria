@@ -44,9 +44,9 @@ type ProductTileProps = {
  * photograph is where the eye already is.
  *
  * The price is the price of the card as a whole until the panel is asked for a size: hovering
- * a size in the list wears that size's price, choosing one keeps it, and with nothing
- * chosen — or once the pointer has let go of the card — the card returns to what the backend
- * reports for it.
+ * a size in the list wears that size's price, and choosing one keeps it — through the panel
+ * closing, through the pointer leaving the card and coming back (owner request). A choice is
+ * a decision, not a hover; only a size the shop can no longer ship replaces it.
  */
 export function ProductTile({
   tile,
@@ -59,7 +59,7 @@ export function ProductTile({
   const [seen, setSeen] = useState(false)
   /** Size whose price the card is wearing because the pointer is on it. */
   const [preview, setPreview] = useState<ProductVariantView | null>(null)
-  /** Size the customer chose; its price stays while the card is being used. */
+  /** Size the customer chose; it is theirs until they choose another (see `hide`). */
   const [chosen, setChosen] = useState<ProductVariantView | null>(null)
   const grace = useRef<number | null>(null)
 
@@ -88,8 +88,10 @@ export function ProductTile({
     grace.current = window.setTimeout(() => {
       grace.current = null
       setResting(false)
+      // Looking is not choosing, so the price the pointer was wearing is given back — while
+      // the size that was *chosen* is kept (owner request): the panel that comes back finds
+      // the card where the customer left it, at that size and that price.
       setPreview(null)
-      setChosen(null)
     }, leaveGraceMs)
   }
 
@@ -100,7 +102,6 @@ export function ProductTile({
     }
     setResting(false)
     setPreview(null)
-    setChosen(null)
   }
 
   const alt = strings.catalogue.imageAlt
