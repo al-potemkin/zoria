@@ -175,26 +175,36 @@ test.describe('product page', () => {
     await expect(page.getByText('p-1-100', { exact: true })).toBeVisible()
     await expect(variantChip(page, 100)).toHaveAttribute('aria-pressed', 'true')
 
-    await variantChip(page, 30).click()
-    await expect(shownPrice(page, 2100)).toBeVisible()
-    await expect(page.getByText('p-1-30', { exact: true })).toBeVisible()
-    // Sold out is stated where it matters: on the chip and next to the price.
-    await expect(page.getByText('Нет в наличии').first()).toBeVisible()
+    // The sold-out volume is listed and says why, but it is not pressable: the page keeps
+    // quoting the volume that can actually be bought.
+    await expect(variantChip(page, 30)).toContainText('Нет в наличии')
+    await expect(variantChip(page, 30)).toBeDisabled()
+    await expect(shownPrice(page, 5400)).toBeVisible()
+    await expect(page.getByText('p-1-100', { exact: true })).toBeVisible()
   })
 
   test('keeps a sold-out product open but refuses to add it', async ({ page }) => {
     await mockGateway(page, {
       products: [
         product('p-1', {
-          variants: [{ sku: 'p-1-50', volumeMl: 50, price: 3400, active: true, inStock: false }],
+          variants: [
+            { sku: 'p-1-30', volumeMl: 30, price: 2100, active: true, inStock: false },
+            { sku: 'p-1-50', volumeMl: 50, price: 3400, active: true, inStock: false },
+          ],
         }),
       ],
     })
     await page.goto('/products/p-1')
 
     await expect(heading(page, 'Écharde')).toBeVisible()
-    await expect(page.getByText('Нет в наличии').first()).toBeVisible()
     await expect(addButton(page)).toBeDisabled()
+
+    // Nothing can be bought, so this is a fact about the product: it is stated once, on the
+    // line below the cart button, together with the SKU — not repeated on every volume.
+    await expect(page.getByText('Нет в наличии')).toHaveCount(1)
+    await expect(variantChip(page, 30)).toBeDisabled()
+    await expect(variantChip(page, 50)).toBeDisabled()
+    await expect(page.getByText('Нет в наличии').locator('..')).toContainText('Артикул: p-1-30')
 
     // The cart stays empty, so the header shows no badge at all.
     await expect(cartLink(page)).toHaveText('Корзина')

@@ -73,39 +73,33 @@ export function ProductPage() {
         <ImageCarousel images={product.images} alt={alt} />
 
         <div className="flex flex-col gap-8">
-          <header className="flex flex-col gap-3">
+          <header className="flex flex-col">
             {product.brand ? (
-              <p className="text-[11px] uppercase tracking-[0.2em]">{product.brand}</p>
+              <p className="mb-1.5 text-[11px] uppercase tracking-[0.2em]">{product.brand}</p>
             ) : null}
             <h1 className="font-serif text-3xl">{product.name}</h1>
 
-            <dl className="mt-1 flex flex-wrap gap-x-8 gap-y-1 text-sm">
-              <div className="flex gap-2">
-                <dt className="text-muted">{strings.product.genderLabel}</dt>
-                <dd>{genderLabel(product.gender)}</dd>
-              </div>
+            {/* One column, not a row: «Пол» above «Ароматика», labels in a left rail so the
+                values start on the same line. */}
+            <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
+              <dt className="text-muted">{strings.product.genderLabel}</dt>
+              <dd>{genderLabel(product.gender)}</dd>
               {product.scents.length > 0 ? (
-                <div className="flex gap-2">
+                <>
                   <dt className="text-muted">{strings.product.scentsLabel}</dt>
                   <dd>{product.scents.map(scentLabel).join(', ')}</dd>
-                </div>
+                </>
               ) : null}
             </dl>
           </header>
 
           <div className="flex flex-col gap-5 border-t border-sand pt-6">
             {variant ? (
-              <>
-                {/* The price is the one thing on the page that changes under the user's
-                    fingers, so it announces itself; focus stays on the chip they pressed. */}
-                <p aria-live="polite" className="font-serif text-2xl">
-                  {variant.price === null ? strings.common.notSpecified : formatPrice(variant.price)}
-                </p>
-                {/* Stated in words: it is also why the button below is disabled. */}
-                {variant.inStock ? null : (
-                  <p className="-mt-3 text-sm text-muted">{strings.catalogue.inStockPlate}</p>
-                )}
-              </>
+              // The price is the one thing on the page that changes under the user's
+              // fingers, so it announces itself; focus stays on the chip they pressed.
+              <p aria-live="polite" className="font-serif text-2xl">
+                {variant.price === null ? strings.common.notSpecified : formatPrice(variant.price)}
+              </p>
             ) : null}
 
             <VariantSelector
@@ -114,13 +108,28 @@ export function ProductPage() {
               onSelect={setPickedSku}
             />
 
-            <AddToCartButton product={product} variant={variant} />
-
-            {variant ? (
-              <p className="text-[11px] text-muted">
-                {strings.product.skuLabel}: <span className="font-medium">{variant.sku}</span>
-              </p>
-            ) : null}
+            <AddToCartButton
+              product={product}
+              variant={variant}
+              // Availability on the left, SKU on the right, on the line right below the
+              // button: one place to look at before deciding, and the SKU never jumps when
+              // the availability changes because the left slot is always there.
+              facts={
+                variant ? (
+                  <div className="flex w-full flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    {variant.inStock ? (
+                      <span aria-hidden="true" />
+                    ) : (
+                      <span className="text-sm text-muted">{strings.catalogue.inStockPlate}</span>
+                    )}
+                    <p className="text-[11px] text-muted">
+                      {strings.product.skuLabel}:{' '}
+                      <span className="font-medium">{variant.sku}</span>
+                    </p>
+                  </div>
+                ) : null
+              }
+            />
           </div>
 
           {product.description ? (

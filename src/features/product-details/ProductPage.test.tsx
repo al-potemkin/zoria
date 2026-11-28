@@ -126,15 +126,69 @@ describe('ProductPage', () => {
     priceIs(5400)
   })
 
-  it('moves the price, the SKU and the availability with the chosen volume', async () => {
+  it('moves the price and the SKU with the chosen volume', async () => {
     mockQuery({ data: product() })
     renderPage()
 
-    fireEvent.click(await screen.findByRole('button', { name: /^30 / }))
+    fireEvent.click(await screen.findByRole('button', { name: /^100 / }))
 
-    await waitFor(() => priceIs(2100))
-    expect(screen.getByText('p1-30')).toBeTruthy()
+    await waitFor(() => priceIs(5400))
+    expect(screen.getByText('p1-100')).toBeTruthy()
+    expect(addButton().hasAttribute('disabled')).toBe(false)
+  })
+
+  it('makes a sold-out volume impossible to choose, while saying so', async () => {
+    mockQuery({ data: product() })
+    renderPage()
+
+    const soldOutChip = await screen.findByRole('button', { name: /^30 / })
+    expect(soldOutChip.hasAttribute('disabled')).toBe(true)
+    // Muted is not the same as hidden: the reason is in the chip itself.
+    expect(soldOutChip.textContent).toContain(strings.catalogue.inStockPlate)
+    expect(soldOutChip.className).toContain('text-muted')
+
+    fireEvent.click(soldOutChip)
+
+    // The page keeps pricing the volume that can be bought.
+    expect(chip(50).getAttribute('aria-pressed')).toBe('true')
+    await waitFor(() => priceIs(3400))
+  })
+
+  it('states one sold-out notice for the product, not one per volume', async () => {
+    mockQuery({ data: product({ variants: [soldOut, { ...fifty, inStock: false }] }) })
+    renderPage()
+
+    await screen.findByRole('heading', { level: 1, name: 'Ночной ирис' })
+
+    // Two volumes, both unavailable, one sentence — it is a fact about the product now.
+    expect(screen.getAllByText(strings.catalogue.inStockPlate)).toHaveLength(1)
+    expect(chip(30).hasAttribute('disabled')).toBe(true)
+    expect(chip(50).hasAttribute('disabled')).toBe(true)
     expect(addButton().hasAttribute('disabled')).toBe(true)
+  })
+
+  it('puts the sold-out notice and the SKU on the same line below the cart button', async () => {
+    mockQuery({ data: product({ variants: [soldOut, { ...fifty, inStock: false }] }) })
+    renderPage()
+
+    const notice = await screen.findByText(strings.catalogue.inStockPlate)
+    const line = notice.parentElement
+
+    expect(line?.textContent).toContain(`${strings.product.skuLabel}: p1-30`)
+    // The button is the anchor: the line comes right after it.
+    expect(line?.previousElementSibling).toBe(addButton())
+  })
+
+  it('keeps the SKU on that line when something is in stock, without a notice', async () => {
+    mockQuery({ data: product() })
+    renderPage()
+
+    const sku = await screen.findByText(/^p1-50$/)
+    const row = sku.parentElement?.parentElement
+
+    expect(sku.parentElement?.textContent).toBe(`${strings.product.skuLabel}: p1-50`)
+    expect(row?.textContent).not.toContain(strings.catalogue.inStockPlate)
+    expect(row?.previousElementSibling).toBe(addButton())
   })
 
   it('adds the selected variant to the cart, keyed by its SKU', async () => {
