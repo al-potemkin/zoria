@@ -1,0 +1,35 @@
+/**
+ * The single formatting module (requirements §3). Prices: `uk-UA` / UAH, no trailing ",00"
+ * for whole amounts. Dates: `ru-RU`. Nothing else in the app formats money or dates.
+ */
+
+const priceFormatter = new Intl.NumberFormat('uk-UA', {
+  style: 'currency',
+  currency: 'UAH',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+})
+
+/** Money for display. Backend prices are authoritative; this never rounds a total. */
+export function formatPrice(value: number): string {
+  return priceFormatter.format(value)
+}
+
+const dateFormatter = new Intl.DateTimeFormat('ru-RU', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+})
+
+/**
+ * Date in Russian, e.g. «25 декабря 2026 г.».
+ * Empty or unparsable input returns '' so callers can fall back to strings.common.notSpecified.
+ */
+export function formatDate(value: string | number | Date | null | undefined): string {
+  if (value === null || value === undefined || value === '') return ''
+
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+
+  return dateFormatter.format(date)
+}

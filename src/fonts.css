@@ -1,0 +1,15 @@
+/*
+ * Typography for ZORIA. Cyrillic is mandatory — the UI is Russian.
+ *
+ * One import per weight, not per subset: Fontsource's per-weight files declare every
+ * subset together with its `unicode-range`, so the browser downloads only the subsets
+ * a page actually renders. Importing the single-subset files instead registers faces
+ * without ranges, and the first subset then claims all glyphs (Latin text silently
+ * falls back to the next family in the stack).
+ */
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/cormorant-garamond/400.css';
+@import '@fontsource/cormorant-garamond/500.css';
+@import '@fontsource/cormorant-garamond/600.css';

@@ -1,0 +1,89 @@
+{
+  "version": 2,
+  "skills": {
+    "frontend-design": {
+      "source": "tech-leads-club/agent-skills",
+      "commit": "fb02f17d15f40f5410bf0706a79d9226a31b82ce",
+      "sourceType": "github",
+      "skillPath": "packages/skills-catalog/skills/(design)/frontend-design/SKILL.md",
+      "computedHash": "eb7439b50091f2275454cdc0bebedd51b9c56342bfe274f4b668e513081ba0a0"
+    },
+    "react": {
+      "source": "PyModel/react-frontend-skills",
+      "commit": "85f6b473fa54e3df9276b1aa52470e2cecf86931",
+      "sourceType": "github",
+      "skillPath": "skills/react/SKILL.md",
+      "computedHash": "d18cff46b8581c0f261ec0255a39ef21457b88c7a4fdcf8222018b2d9917ad1b"
+    },
+    "react-hook-form": {
+      "source": "PyModel/react-frontend-skills",
+      "commit": "85f6b473fa54e3df9276b1aa52470e2cecf86931",
+      "sourceType": "github",
+      "skillPath": "skills/react-hook-form/SKILL.md",
+      "computedHash": "356e383b4b10a21e0011bc567648b907440d3be11590122ecf0db64b5a49fea1"
+    },
+    "safe-form-ux-reviewer": {
+      "source": "sethankuadibi/seth-agent-skills",
+      "commit": "cfb99a81c0d8d74d85464adb61147aba9f19f9d0",
+      "sourceType": "github",
+      "skillPath": "skills/safe-form-ux-reviewer/SKILL.md",
+      "computedHash": "c103e1e5339865679924fc33da5084812fe946f2aa898d4b96f05ac7979b091c"
+    },
+    "safe-frontend-accessibility-reviewer": {
+      "source": "sethankuadibi/seth-agent-skills",
+      "commit": "cfb99a81c0d8d74d85464adb61147aba9f19f9d0",
+      "sourceType": "github",
+      "skillPath": "skills/safe-frontend-accessibility-reviewer/SKILL.md",
+      "computedHash": "838c485c81052a30fddcf5d11393a63171ebe5d98e834c27e94e57c6ea61c228"
+    },
+    "safe-mobile-layout-reviewer": {
+      "source": "sethankuadibi/seth-agent-skills",
+      "commit": "cfb99a81c0d8d74d85464adb61147aba9f19f9d0",
+      "sourceType": "github",
+      "skillPath": "skills/safe-mobile-layout-reviewer/SKILL.md",
+      "computedHash": "553efe0cb05e8ef6fe0a92512c195a28df77fc0b51e37e2bce42166328306253"
+    },
+    "tailwind": {
+      "source": "PyModel/react-frontend-skills",
+      "commit": "85f6b473fa54e3df9276b1aa52470e2cecf86931",
+      "sourceType": "github",
+      "skillPath": "skills/tailwind/SKILL.md",
+      "computedHash": "48970e0d3348c1785a161f63d7ea3ad3d11d4b0bf0c050e3b2b842ae77ec70e3"
+    },
+    "tanstack-query": {
+      "source": "PyModel/react-frontend-skills",
+      "commit": "85f6b473fa54e3df9276b1aa52470e2cecf86931",
+      "sourceType": "github",
+      "skillPath": "skills/tanstack-query/SKILL.md",
+      "computedHash": "e6e70c0ce19f3e172212e18732775c9f6e642bc76f86f75d261515c8f6c6f65e"
+    },
+    "typescript": {
+      "source": "PyModel/react-frontend-skills",
+      "commit": "85f6b473fa54e3df9276b1aa52470e2cecf86931",
+      "sourceType": "github",
+      "skillPath": "skills/typescript/SKILL.md",
+      "computedHash": "62842665b2aad317ff1387080aaebddba22b4e0b49bfe4f55adf60325c1688db"
+    },
+    "ui-design": {
+      "source": "PyModel/react-frontend-skills",
+      "commit": "85f6b473fa54e3df9276b1aa52470e2cecf86931",
+      "sourceType": "github",
+      "skillPath": "skills/ui-design/SKILL.md",
+      "computedHash": "143fbe4d8ff7e11b81dc0e32bdc20c67118c3ace111a94a162a5efcdb733f13a"
+    },
+    "web-design-guidelines": {
+      "source": "PyModel/react-frontend-skills",
+      "commit": "85f6b473fa54e3df9276b1aa52470e2cecf86931",
+      "sourceType": "github",
+      "skillPath": "skills/web-design-guidelines/SKILL.md",
+      "computedHash": "b5038786b616c1ab0fc0cbc8bb638f2de277b149a3756ecab71748f3624d9833"
+    },
+    "zod": {
+      "source": "PyModel/react-frontend-skills",
+      "commit": "85f6b473fa54e3df9276b1aa52470e2cecf86931",
+      "sourceType": "github",
+      "skillPath": "skills/zod/SKILL.md",
+      "computedHash": "3b12f342ef58c1461014c231df61bd9534a60bcffb2ce6e9c32fd21e48785417"
+    }
+  }
+}

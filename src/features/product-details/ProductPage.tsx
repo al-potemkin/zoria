@@ -1,0 +1,181 @@
+import { useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router'
+import { ChevronLeft } from 'lucide-react'
+import { Page } from '@/components/layout/Page'
+import { ErrorState } from '@/components/ui/ErrorState'
+import { Skeleton } from '@/components/ui/Skeleton'
+import { buttonClass } from '@/components/ui/button-styles'
+import { genderLabel, scentLabel } from '@/lib/labels'
+import { formatPrice } from '@/lib/format'
+import { strings } from '@/lib/strings'
+import { toAppError } from '@/lib/errors'
+import { useProductDetail } from '@/features/product-details/queries'
+import { resolveVariant, toProductView } from '@/features/product-details/mappers'
+import { ImageCarousel } from '@/features/product-details/ImageCarousel'
+import { VariantSelector } from '@/features/product-details/VariantSelector'
+import { AddToCartButton } from '@/features/product-details/AddToCartButton'
+
+/**
+ * Product page (F4). One perfume, its photographs, and its volumes — price, SKU and
+ * availability belong to the selected variant, never to the product (AGENTS.md §7), and
+ * all three are shown exactly as the backend sent them.
+ */
+export function ProductPage() {
+  const { id } = useParams()
+  const [searchParams] = useSearchParams()
+  const productQuery = useProductDetail(id)
+
+  /** What the user clicked. `null` means "show the volume the link asked for, or the default". */
+  const [pickedSku, setPickedSku] = useState<string | null>(null)
+
+  if (productQuery.isPending) return <ProductSkeleton />
+
+  const error = productQuery.error ? toAppError(productQuery.error) : null
+
+  if (error) {
+    // Gone, deactivated or never existed: the customer needs one exit, not three states.
+    if (error.status === 404) return <ProductNotFound />
+    return (
+      <Page>
+        <ErrorState
+          message={error.message}
+          traceId={error.traceId}
+          onRetry={() => void productQuery.refetch()}
+        />
+      </Page>
+    )
+  }
+
+  const product = toProductView(productQuery.data)
+  if (!product) return <ProductNotFound />
+
+  const volumeParam = searchParams.get('volume')
+  const variant = resolveVariant(
+    product.variants,
+    pickedSku,
+    volumeParam === null ? null : Number(volumeParam),
+  )
+  const alt = strings.catalogue.imageAlt
+    .replace('{name}', product.name)
+    .replace('{brand}', product.brand)
+
+  return (
+    <Page>
+      <Link
+        to="/catalogue"
+        className="inline-flex min-h-11 items-center gap-1 text-sm text-accent hover:underline"
+      >
+        <ChevronLeft size={16} aria-hidden="true" />
+        {strings.product.back}
+      </Link>
+
+      <div className="mt-4 grid gap-10 md:mt-8 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-start md:gap-14 lg:gap-20">
+        <ImageCarousel images={product.images} alt={alt} />
+
+        <div className="flex flex-col gap-8">
+          <header className="flex flex-col gap-3">
+            {product.brand ? (
+              <p className="text-[11px] uppercase tracking-[0.2em]">{product.brand}</p>
+            ) : null}
+            <h1 className="font-serif text-3xl">{product.name}</h1>
+
+            <dl className="mt-1 flex flex-wrap gap-x-8 gap-y-1 text-sm">
+              <div className="flex gap-2">
+                <dt className="text-muted">{strings.product.genderLabel}</dt>
+                <dd>{genderLabel(product.gender)}</dd>
+              </div>
+              {product.scents.length > 0 ? (
+                <div className="flex gap-2">
+                  <dt className="text-muted">{strings.product.scentsLabel}</dt>
+                  <dd>{product.scents.map(scentLabel).join(', ')}</dd>
+                </div>
+              ) : null}
+            </dl>
+          </header>
+
+          <div className="flex flex-col gap-5 border-t border-sand pt-6">
+            {variant ? (
+              <>
+                {/* The price is the one thing on the page that changes under the user's
+                    fingers, so it announces itself; focus stays on the chip they pressed. */}
+                <p aria-live="polite" className="font-serif text-2xl">
+                  {variant.price === null ? strings.common.notSpecified : formatPrice(variant.price)}
+                </p>
+                {/* Stated in words: it is also why the button below is disabled. */}
+                {variant.inStock ? null : (
+                  <p className="-mt-3 text-sm text-muted">{strings.catalogue.inStockPlate}</p>
+                )}
+              </>
+            ) : null}
+
+            <VariantSelector
+              variants={product.variants}
+              selectedSku={variant?.sku ?? null}
+              onSelect={setPickedSku}
+            />
+
+            <AddToCartButton product={product} variant={variant} />
+
+            {variant ? (
+              <p className="text-[11px] text-muted">
+                {strings.product.skuLabel}: <span className="font-medium">{variant.sku}</span>
+              </p>
+            ) : null}
+          </div>
+
+          {product.description ? (
+            <section className="flex flex-col gap-2 border-t border-sand pt-6">
+              <h2 className="text-[11px] uppercase tracking-[0.2em] text-muted">
+                {strings.product.descriptionLabel}
+              </h2>
+              <p className="whitespace-pre-line text-base leading-relaxed">{product.description}</p>
+            </section>
+          ) : null}
+        </div>
+      </div>
+    </Page>
+  )
+}
+
+function ProductNotFound() {
+  return (
+    <Page>
+      <div className="flex min-h-[50vh] flex-col items-start justify-center gap-4">
+        <p className="font-serif text-5xl text-sand" aria-hidden="true">
+          404
+        </p>
+        <h1 className="font-serif text-3xl">{strings.product.notFoundTitle}</h1>
+        <p className="max-w-prose text-muted">{strings.product.notFoundHint}</p>
+        <Link to="/catalogue" className={buttonClass('primary', 'mt-3 px-6')}>
+          {strings.product.toCatalogue}
+        </Link>
+      </div>
+    </Page>
+  )
+}
+
+/** Roughly the measure of the real layout, so the page does not jump when data arrives. */
+function ProductSkeleton() {
+  return (
+    <Page>
+      <Skeleton className="h-4 w-32" />
+      <div className="mt-8 grid gap-10 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:gap-14 lg:gap-20">
+        <div className="flex flex-col gap-3">
+          <Skeleton className="aspect-3/4 w-full" />
+          <div className="flex gap-2">
+            <Skeleton className="aspect-square w-16 sm:w-20" />
+            <Skeleton className="aspect-square w-16 sm:w-20" />
+          </div>
+        </div>
+        <div className="flex flex-col gap-4">
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="h-9 w-2/3" />
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="mt-4 h-8 w-32" />
+          <Skeleton className="h-11 w-full max-w-sm" />
+          <Skeleton className="h-11 w-56" />
+        </div>
+      </div>
+    </Page>
+  )
+}

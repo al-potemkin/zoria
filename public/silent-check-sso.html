@@ -1,0 +1,19 @@
+<!--
+  Silent SSO target for keycloak-js (F6). The silent-check iframe is sent to Keycloak with
+  `prompt=none`; when the customer already has an IdP session, Keycloak redirects back here
+  with the callback in the URL, and this page hands it to the app on our own origin.
+  Served from `public/`, so it is a same-origin file — required both by keycloak-js (it
+  ignores messages from any other origin) and by the client's redirect URI settings.
+-->
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>ZORIA</title>
+  </head>
+  <body>
+    <script type="text/javascript">
+      parent.postMessage(location.href, window.location.origin)
+    </script>
+  </body>
+</html>

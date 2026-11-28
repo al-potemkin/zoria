@@ -1,0 +1,259 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ProductDetailDto } from '@/features/product-details/api'
+import { ProductPage } from '@/features/product-details/ProductPage'
+import { useProductDetail } from '@/features/product-details/queries'
+import { useCartStore } from '@/features/cart/cart-store'
+import { AppError } from '@/lib/errors'
+import { formatPrice } from '@/lib/format'
+import { strings } from '@/lib/strings'
+import { textIs } from '@/test/queries'
+
+vi.mock('@/features/product-details/queries', () => ({
+  useProductDetail: vi.fn(),
+}))
+
+const query = vi.mocked(useProductDetail)
+
+const soldOut = { sku: 'p1-30', volumeMl: 30, price: 2100, active: true, inStock: false }
+const fifty = { sku: 'p1-50', volumeMl: 50, price: 3400, active: true, inStock: true }
+const hundred = { sku: 'p1-100', volumeMl: 100, price: 5400, active: true, inStock: true }
+
+/** The fixture is the gateway's `ProductResponse`: the page maps it, so tests feed the wire shape. */
+const product = (overrides: ProductDetailDto = {}): ProductDetailDto => ({
+  id: 'p-1',
+  name: 'Ночной ирис',
+  brand: 'Maison Zoria',
+  description: 'Ирис, фиалка, немного ветивера.',
+  gender: 'UNISEX',
+  scentFamilies: ['FLORAL', 'WOODY'],
+  mainImage: 'https://cdn.example/1.jpg',
+  gallery: ['https://cdn.example/2.jpg'],
+  active: true,
+  variants: [soldOut, fifty, hundred],
+  ...overrides,
+})
+
+/** What the page reads from TanStack Query, in whichever state the test needs. */
+function mockQuery(state: {
+  data?: ProductDetailDto
+  error?: unknown
+  isPending?: boolean
+  refetch?: () => void
+}) {
+  query.mockReturnValue({
+    data: state.data,
+    error: state.error ?? null,
+    isPending: state.isPending ?? false,
+    isError: Boolean(state.error),
+    refetch: state.refetch ?? vi.fn(),
+  } as ReturnType<typeof useProductDetail>)
+}
+
+function renderPage(route = '/products/p-1') {
+  return render(
+    <MemoryRouter initialEntries={[route]}>
+      <Routes>
+        <Route path="/products/:id" element={<ProductPage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+/** `Intl` groups thousands with a non-breaking space, so plain `getByText` would miss it. */
+const amount = (value: number) => textIs(formatPrice(value))
+/**
+ * The F4 invariant: the chosen volume is quoted twice — as the page price and on its own
+ * chip — while every other volume is quoted once, on its chip only.
+ */
+const priceIs = (value: number) => expect(screen.getAllByText(amount(value))).toHaveLength(2)
+const addButton = () => screen.getByRole('button', { name: new RegExp(strings.product.add) })
+const chip = (volume: number) => screen.getByRole('button', { name: new RegExp(`^${volume} `) })
+
+beforeEach(() => {
+  query.mockReset()
+  localStorage.clear()
+  useCartStore.setState({ lines: [] })
+})
+
+describe('ProductPage', () => {
+  it('holds the layout while the product loads', () => {
+    mockQuery({ isPending: true })
+    renderPage()
+
+    expect(screen.getAllByTestId('skeleton').length).toBeGreaterThan(0)
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+  })
+
+  it('asks for the product named in the URL', async () => {
+    mockQuery({ data: product() })
+    renderPage('/products/p-42')
+
+    await screen.findByRole('heading', { level: 1, name: 'Ночной ирис' })
+    expect(query).toHaveBeenCalledWith('p-42')
+  })
+
+  it('shows name, brand, description and translated enum values', async () => {
+    mockQuery({ data: product() })
+    renderPage()
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ночной ирис' })).toBeTruthy()
+    expect(screen.getByText('Maison Zoria')).toBeTruthy()
+    expect(screen.getByText('Ирис, фиалка, немного ветивера.')).toBeTruthy()
+    // Enum values are never shown raw: «UNISEX» and «FLORAL» stay out of the interface.
+    expect(screen.getByText('Унисекс')).toBeTruthy()
+    expect(screen.getByText('Цветочные, Древесные')).toBeTruthy()
+    expect(screen.queryByText('FLORAL')).toBeNull()
+  })
+
+  it('preselects the first volume in stock and prices the page with it', async () => {
+    mockQuery({ data: product() })
+    renderPage()
+
+    await screen.findByText('p1-50')
+    priceIs(3400)
+    expect(chip(50).getAttribute('aria-pressed')).toBe('true')
+    // The sold-out volume is listed, not hidden.
+    expect(screen.getByText(strings.catalogue.inStockPlate)).toBeTruthy()
+  })
+
+  it('follows the volume the catalogue link asked for', async () => {
+    mockQuery({ data: product() })
+    renderPage('/products/p-1?volume=100')
+
+    await screen.findByText('p1-100')
+    priceIs(5400)
+  })
+
+  it('moves the price, the SKU and the availability with the chosen volume', async () => {
+    mockQuery({ data: product() })
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: /^30 / }))
+
+    await waitFor(() => priceIs(2100))
+    expect(screen.getByText('p1-30')).toBeTruthy()
+    expect(addButton().hasAttribute('disabled')).toBe(true)
+  })
+
+  it('adds the selected variant to the cart, keyed by its SKU', async () => {
+    mockQuery({ data: product() })
+    renderPage()
+
+    const button = await screen.findByRole('button', { name: new RegExp(strings.product.add) })
+    fireEvent.click(chip(100))
+    fireEvent.click(button)
+
+    expect(useCartStore.getState().lines).toEqual([
+      {
+        sku: 'p1-100',
+        productId: 'p-1',
+        quantity: 1,
+        name: 'Ночной ирис',
+        brand: 'Maison Zoria',
+        volumeMl: 100,
+        price: 5400,
+        image: 'https://cdn.example/1.jpg',
+      },
+    ])
+    // No modal: the button itself confirms.
+    expect(button.textContent).toContain(strings.product.added)
+  })
+
+  it('keeps a product open when nothing is in stock and refuses to add', async () => {
+    mockQuery({ data: product({ variants: [{ ...fifty, inStock: false }] }) })
+    renderPage()
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ночной ирис' })).toBeTruthy()
+    expect(addButton().hasAttribute('disabled')).toBe(true)
+    expect(useCartStore.getState().lines).toEqual([])
+  })
+
+  it('says there is nothing to choose when the product has no live variants', async () => {
+    mockQuery({ data: product({ variants: [{ sku: 'p1-50', active: false, inStock: true }] }) })
+    renderPage()
+
+    expect(await screen.findByText(strings.product.noVariants)).toBeTruthy()
+    expect(addButton().hasAttribute('disabled')).toBe(true)
+    // A price is a variant fact; with no variant there is nothing to promise.
+    expect(screen.queryByText(amount(3400))).toBeNull()
+  })
+
+  it('shows the not-found state when the gateway answers 404', async () => {
+    mockQuery({ error: new AppError({ status: 404, message: strings.errors.status[404] }) })
+    renderPage()
+
+    expect(await screen.findByRole('heading', { name: strings.product.notFoundTitle })).toBeTruthy()
+    expect(screen.getByRole('link', { name: strings.product.toCatalogue }).getAttribute('href')).toBe(
+      '/catalogue',
+    )
+  })
+
+  it('shows a friendly error with a retry for anything else', async () => {
+    const refetch = vi.fn()
+    mockQuery({
+      error: new AppError({ status: 500, message: strings.errors.status[500] }),
+      refetch,
+    })
+    renderPage()
+
+    expect(await screen.findByText(strings.errors.status[500])).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: strings.common.retry }))
+    expect(refetch).toHaveBeenCalled()
+  })
+
+  it('treats a deactivated product like a missing one', async () => {
+    mockQuery({ data: product({ active: false }) })
+    renderPage()
+
+    expect(await screen.findByRole('heading', { name: strings.product.notFoundTitle })).toBeTruthy()
+  })
+})
+
+describe('product photographs', () => {
+  it('numbers the strip and moves through it with arrows and thumbnails', async () => {
+    mockQuery({ data: product() })
+    renderPage()
+
+    await screen.findByText(/1 из 2/)
+
+    fireEvent.click(screen.getByRole('button', { name: strings.product.nextPhoto }))
+    expect(screen.getByText(/2 из 2/)).toBeTruthy()
+
+    // Wraps around instead of dead-ending.
+    fireEvent.click(screen.getByRole('button', { name: strings.product.nextPhoto }))
+    expect(screen.getByText(/1 из 2/)).toBeTruthy()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: strings.product.selectPhoto.replace('{index}', '2') }),
+    )
+    expect(screen.getByText(/2 из 2/)).toBeTruthy()
+  })
+
+  it('moves with the keyboard when the strip has focus', async () => {
+    mockQuery({ data: product() })
+    renderPage()
+
+    const strip = await screen.findByRole('group', { name: strings.product.photos })
+    fireEvent.keyDown(strip, { key: 'ArrowRight' })
+
+    expect(screen.getByText(/2 из 2/)).toBeTruthy()
+  })
+
+  it('is a single photograph when the gallery repeats the main one', async () => {
+    mockQuery({ data: product({ gallery: ['https://cdn.example/1.jpg'] }) })
+    renderPage()
+
+    await screen.findByAltText('Ночной ирис, Maison Zoria')
+    expect(screen.queryByRole('button', { name: strings.product.nextPhoto })).toBeNull()
+    expect(screen.queryByText(/из/)).toBeNull()
+  })
+
+  it('falls back to the shared "no photo" state when the product has no images', async () => {
+    mockQuery({ data: product({ mainImage: undefined, gallery: undefined }) })
+    renderPage()
+
+    expect(await screen.findByText(strings.catalogue.noImage)).toBeTruthy()
+  })
+})
