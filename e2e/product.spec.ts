@@ -235,10 +235,14 @@ test.describe('product page', () => {
     await page.goto('/products/p-1')
 
     await expect(heading(page, 'Écharde')).toBeVisible()
-    await expect(addButton(page)).toBeDisabled()
 
-    // Nothing can be bought, so this is a fact about the product: it is stated once, on the
-    // line below the cart button, together with the SKU — not repeated on every volume.
+    // Nothing can be bought, so nothing is offered: no cart button and no price either.
+    await expect(addButton(page)).toHaveCount(0)
+    await expect(shownPrice(page, 3400)).toHaveCount(0)
+    await expect(shownPrice(page, 2100)).toHaveCount(0)
+
+    // It is a fact about the product: stated once, together with the SKU — not repeated on
+    // every volume.
     await expect(page.getByText('Нет в наличии')).toHaveCount(1)
     await expect(variantChip(page, 30)).toBeDisabled()
     await expect(variantChip(page, 50)).toBeDisabled()
@@ -246,6 +250,44 @@ test.describe('product page', () => {
 
     // The cart stays empty, so the header shows no badge at all.
     await expect(cartLink(page)).toHaveText('Корзина')
+  })
+
+  test('writes brand and name in one voice and puts the way back next to the photograph', async ({
+    page,
+  }) => {
+    await mockGateway(page)
+    await page.setViewportSize({ width: 1280, height: 950 })
+    await page.goto('/products/p-1')
+    await expect(heading(page, 'Écharde')).toBeVisible()
+
+    // The brand is the name's equal — same typeface, same size — quieter by colour only.
+    const type = await page.evaluate(() => {
+      const read = (el: Element) => {
+        const cs = getComputedStyle(el)
+        return [
+          cs.fontFamily,
+          cs.fontSize,
+          cs.fontWeight,
+          cs.textTransform,
+          cs.letterSpacing,
+        ].join('|')
+      }
+      const name = document.querySelector('main h1')!
+      return { brand: read(name.previousElementSibling!), name: read(name) }
+    })
+    expect(type.brand).toBe(type.name)
+
+    // «Вернуться в каталог» belongs with what it opens, not in a band of free space: the
+    // distance is measured from the words themselves to the top of the photograph.
+    const gap = await page.evaluate(() => {
+      const link = document.querySelector('main a[href="/catalogue"]')!
+      const text = [...link.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)!
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      const photo = document.querySelector('main img')!.getBoundingClientRect()
+      return Math.round(photo.top - range.getBoundingClientRect().bottom)
+    })
+    expect(gap).toBeLessThanOrEqual(36)
   })
 
   test('adds the selected volume to the cart, and the cart proves it', async ({ page }) => {

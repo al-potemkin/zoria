@@ -14,12 +14,19 @@ import { strings } from '@/lib/strings'
 const HOME_TILE_COUNT = 4
 
 /**
+ * The same defaults the catalogue opens with, availability included: a first impression is
+ * not the place to advertise a perfume nobody can order, and `inStock` is the documented
+ * catalogue filter, so the backend leaves those products out instead of us hiding them here.
+ */
+const HOME_FILTERS = { ...defaultFilters, inStock: true }
+
+/**
  * Brand presentation plus a block of products taken from the first page of the catalogue
  * (no invented "featured" flag): the same endpoint, the same default sort, only fewer
  * items asked for.
  */
 export function HomePage() {
-  const products = useProductPage(defaultFilters, HOME_TILE_COUNT)
+  const products = useProductPage(HOME_FILTERS, HOME_TILE_COUNT)
   const tiles = toTiles(products.data?.content).slice(0, HOME_TILE_COUNT)
   const showError = products.error ? toAppError(products.error) : null
 

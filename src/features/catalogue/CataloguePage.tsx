@@ -32,20 +32,22 @@ export function CataloguePage() {
       <h1 className="border-b border-sand pb-2 text-3xl">{strings.catalogue.title}</h1>
 
       <div className="mt-3 lg:grid lg:grid-cols-[15rem_1fr] lg:gap-12">
+        {/*
+          The filter column has no scrollbar of its own and does not stick: a sticky column
+          taller than the viewport would keep its last controls out of reach forever. It
+          travels with the page, and the only scrolling inside a filter is a long list of
+          brands, scents or volumes.
+        */}
         <aside aria-label={strings.catalogue.filters} className="hidden lg:block">
-          {/* The column is sticky and, when it grows past the viewport, scrolls on its own:
-              the way out of the filters («Сбросить») must stay reachable. */}
-          <div className="sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain">
-            <FilterPanel
-              filters={filters}
-              facets={facets.data}
-              isLoading={facets.isPending}
-              hasFilters={hasFilters}
-              onToggle={toggle}
-              onChange={update}
-              onReset={reset}
-            />
-          </div>
+          <FilterPanel
+            filters={filters}
+            facets={facets.data}
+            isLoading={facets.isPending}
+            hasFilters={hasFilters}
+            onToggle={toggle}
+            onChange={update}
+            onReset={reset}
+          />
         </aside>
 
         <div className="min-w-0">
@@ -134,7 +136,14 @@ export function CataloguePage() {
  * `:focus-visible` ring in `src/index.css` still marks it for the keyboard, and stays hidden
  * for the mouse.
  *
- * The menu itself is styled in `src/index.css` (`.sort-control`).
+ * The menu opens downwards from the hairline and covers the control it belongs to: the two
+ * anchor-positioning properties on `::picker(select)` — `position-area: span-block-start`
+ * (start at the control's own top edge, so the list grows down over the words it replaces)
+ * and `position-try-fallbacks: flip-block` (turn the other way when the space below is too
+ * short) — are written as arbitrary properties because no utility exists for them and the
+ * picker accepts no other styling. In Firefox there is no `::picker(select)` pseudo, so they
+ * match nothing and the list opens the way the platform draws it. The option rows themselves
+ * are painted in `src/index.css` (`.sort-control`).
  */
 function SortSelect({ sort, onChange }: { sort: ProductSort; onChange: (sort: ProductSort) => void }) {
   return (
@@ -143,7 +152,7 @@ function SortSelect({ sort, onChange }: { sort: ProductSort; onChange: (sort: Pr
         aria-label={strings.catalogue.sortBy}
         value={sort}
         onChange={(event) => onChange(event.target.value as ProductSort)}
-        className="peer sort-control min-h-9 cursor-pointer bg-transparent py-1 pl-3 pr-8 text-sm text-ink transition-colors hover:text-accent open:text-accent motion-reduce:transition-none pointer-coarse:min-h-11"
+        className="peer sort-control min-h-9 cursor-pointer bg-transparent py-1 pl-3 pr-8 text-sm text-ink transition-colors hover:text-accent open:text-accent motion-reduce:transition-none pointer-coarse:min-h-11 [&::picker(select)]:[position-area:span-block-start] [&::picker(select)]:[position-try-fallbacks:flip-block]"
       >
         {SORT_VALUES.map((value) => (
           <option key={value} value={value}>

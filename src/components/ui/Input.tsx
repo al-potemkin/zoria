@@ -24,9 +24,12 @@ export function Input({ label, error, hint, id, className = '', ...rest }: Input
         {label}
       </label>
 
+      {/* A text field indicates itself — the caret is where the cursor is — so no ring is
+          drawn around it. `focus-visible:outline-none` opts out of the project-wide ring
+          defined in index.css, which every other control keeps. */}
       <input
         id={inputId}
-        className={`min-h-11 w-full rounded-sm border bg-cream px-3 text-base text-ink transition-colors placeholder:text-muted ${
+        className={`min-h-11 w-full rounded-sm border bg-cream px-3 text-base text-ink transition-colors placeholder:text-muted focus:outline-none focus-visible:outline-none ${
           error ? 'border-danger' : 'border-sand'
         } ${className}`}
         aria-invalid={error ? true : undefined}

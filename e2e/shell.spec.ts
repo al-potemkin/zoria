@@ -50,6 +50,32 @@ for (const viewport of VIEWPORTS) {
       expect(layout.backgroundColour).toBe('rgb(250, 246, 238)')
     })
 
+    test('stretches the header across the viewport and keeps the footer to one short line', async ({
+      page,
+    }) => {
+      await page.goto('/')
+
+      const bands = await page.evaluate(() => {
+        const header = document.querySelector('header')!
+        const inner = header.firstElementChild as HTMLElement
+        const footer = document.querySelector('footer')!
+        const line = footer.querySelector('p')!
+        return {
+          viewport: document.documentElement.clientWidth,
+          headerContent: Math.round(inner.getBoundingClientRect().width),
+          footerHeight: Math.round(footer.getBoundingClientRect().height),
+          line: Math.round(line.getBoundingClientRect().height),
+        }
+      })
+
+      // The header's content runs from edge to edge of the band — brand far left, actions far
+      // right — so the line reads as long as the screen. Pages keep their own narrower measure.
+      expect(Math.abs(bands.headerContent - bands.viewport)).toBeLessThanOrEqual(1)
+
+      // The footer is one line of type and a small even padding around it, nothing more.
+      expect(bands.footerHeight).toBeLessThanOrEqual(bands.line + 44)
+    })
+
     test('navigates to the catalogue and shows the loading state', async ({ page }) => {
       // The catalogue became data-driven in F3: hold the gateway briefly so the loading
       // state is observable. What the catalogue does with real data is covered in

@@ -190,13 +190,35 @@ describe('CataloguePage', () => {
 
     fireEvent.change(
       within(panel).getByRole('textbox', { name: strings.catalogue.priceMaxLabel }),
-      { target: { value: '7000' } },
+      { target: { value: '5000' } },
     )
 
     // No request per keystroke — the debounce has to expire first.
     expect(queryFor('/api/products').priceMax).toBeUndefined()
 
-    await waitFor(() => expect(queryFor('/api/products').priceMax).toBe(7000), { timeout: 2000 })
+    await waitFor(() => expect(queryFor('/api/products').priceMax).toBe(5000), { timeout: 2000 })
+  })
+
+  it('keeps a typed price inside the range the backend reported', async () => {
+    const panel = await panelOf()
+    const max = within(panel).getByRole('textbox', { name: strings.catalogue.priceMaxLabel })
+    const min = within(panel).getByRole('textbox', { name: strings.catalogue.priceMinLabel })
+
+    // Facets of this catalogue say prices run 900…5400, so nothing above it can be typed.
+    fireEvent.change(max, { target: { value: '999999' } })
+    expect(max).toHaveValue('5400')
+
+    await waitFor(() => expect(queryFor('/api/products').priceMax).toBe(5400), { timeout: 2000 })
+
+    // A value below the floor is allowed while it is being written, and the range takes it
+    // over the moment the field is left: no search for a price this shop has never had.
+    fireEvent.change(min, { target: { value: '10' } })
+    expect(min).toHaveValue('10')
+
+    fireEvent.blur(min)
+    expect(min).toHaveValue('900')
+
+    await waitFor(() => expect(queryFor('/api/products').priceMin).toBe(900), { timeout: 2000 })
   })
 
   it('shows the empty state and clears the filters on demand', async () => {
@@ -305,9 +327,9 @@ describe('CataloguePage', () => {
     const panel = await panelOf()
     const max = within(panel).getByRole('textbox', { name: strings.catalogue.priceMaxLabel })
 
-    fireEvent.change(max, { target: { value: '54e0\u00a04' } })
+    fireEvent.change(max, { target: { value: '43e0\u00a04' } })
 
-    expect(max).toHaveValue('5404')
+    expect(max).toHaveValue('4304')
   })
 
   it('moves the price window on the scale the backend reported', async () => {

@@ -45,16 +45,16 @@ export function ProductTile({ tile }: { tile: CatalogueTile }) {
 
       {/*
         Two lines are always allotted, however many the caption needs: that is what keeps the
-        volume/price line of every tile in a row at the same height. The brand and the name
-        stay separate elements so each can be addressed on its own.
+        volume/price line of every tile in a row at the same height. The reservation is written
+        in `em` — two lines of this text's own leading — so it stays exact if the type scale
+        moves. The brand and the name are set in one and the same serif and size, the brand
+        quieter by colour only, and the two lines sit close enough to read as one caption.
       */}
-      <p className="line-clamp-2 min-h-[3.1rem] font-serif text-lg leading-snug">
+      <p className="line-clamp-2 min-h-[2.4em] font-serif text-lg leading-[1.2]">
         {tile.brand ? (
           /* The margin is the typographic gap; the space is for anyone selecting the text —
              the caption must read «brand name», not «brandname». */
-          <span className="mr-1.5 text-[11px] uppercase tracking-[0.2em] text-muted">
-            {tile.brand}
-          </span>
+          <span className="mr-1.5 text-muted">{tile.brand}</span>
         ) : null}{' '}
         <span>{tile.name}</span>
       </p>

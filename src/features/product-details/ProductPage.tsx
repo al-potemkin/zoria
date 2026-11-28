@@ -69,19 +69,23 @@ export function ProductPage() {
         {strings.product.back}
       </Link>
 
-      <div className="mt-4 grid gap-10 md:mt-8 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-start md:gap-14 lg:gap-20">
+      {/* A small gap under «Вернуться в каталог»: the link belongs to the gallery above the
+          fold, not to the space between the two columns. */}
+      <div className="mt-2 grid gap-10 md:mt-3 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-start md:gap-14 lg:gap-20">
         <ImageCarousel images={product.images} alt={alt} />
 
         <div className="flex flex-col gap-8">
           <header className="flex flex-col">
-            {/* Brand and name on one line, baseline-aligned; they wrap instead of overflowing
-                when the name is long. The «<h1>» stays the product name alone, so the page
-                keeps one unambiguous accessible heading. */}
-            <div className="flex flex-wrap items-baseline gap-x-2.5">
-              {product.brand ? (
-                <p className="text-[11px] uppercase tracking-[0.2em] text-muted">{product.brand}</p>
-              ) : null}
-              <h1 className="font-serif text-3xl">{product.name}</h1>
+            {/*
+              Brand and name on one line, baseline-aligned; they wrap instead of overflowing when
+              the name is long. The type is written once, on the row, so the pair cannot drift
+              apart: same serif, same size, same weight — the brand is quieter by colour only.
+              The «<h1>» stays the product name alone, so the page keeps one unambiguous
+              accessible heading.
+            */}
+            <div className="flex flex-wrap items-baseline gap-x-2.5 font-serif text-3xl font-medium">
+              {product.brand ? <p className="text-muted">{product.brand}</p> : null}
+              <h1>{product.name}</h1>
             </div>
 
             {/* One column, not a row: «Пол:» above «Ароматика:» above «Описание:», labels in a
@@ -112,20 +116,26 @@ export function ProductPage() {
               onSelect={setPickedSku}
             />
 
-            {/* Price on the left, the cart button on the right — one line for the decision.
-                The chips name only a volume, so this is the only place its price is written,
-                and it is the one thing on the page that changes under the user's fingers. */}
-            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-              <p aria-live="polite" className="font-serif text-2xl">
-                {variant
-                  ? variant.price === null
-                    ? strings.common.notSpecified
-                    : formatPrice(variant.price)
-                  : null}
-              </p>
+            {/*
+              Price on the left, the cart button on the right — one line for the decision. The
+              chips name only a volume, so this is the only place its price is written, and it
+              is the one thing on the page that changes under the user's fingers.
 
-              <AddToCartButton product={product} variant={variant} />
-            </div>
+              A volume that cannot be bought gets neither: no price, no button. The line under
+              this one already says «Нет в наличии», and a block with nothing inviting in it is
+              the honest shape of «you cannot order this now».
+            */}
+            {variant?.inStock ? (
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                <p aria-live="polite" className="font-serif text-2xl">
+                  {variant.price === null
+                    ? strings.common.notSpecified
+                    : formatPrice(variant.price)}
+                </p>
+
+                <AddToCartButton product={product} variant={variant} />
+              </div>
+            ) : null}
 
             {/* Availability on the left, SKU on the right, on the line right below the button:
                 one place to look at before deciding, and the SKU never jumps when the

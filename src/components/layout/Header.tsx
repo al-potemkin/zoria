@@ -71,7 +71,10 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-20 border-b border-sand bg-ivory">
-      <div className="mx-auto flex w-full max-w-page items-center justify-between gap-4 px-5 sm:px-8">
+      {/* The bar spans the viewport and so does its content: the brand at the far left and
+          the actions at the far right are what make the header read as one long line. The
+          pages below keep their own narrower measure. */}
+      <div className="flex w-full items-center justify-between gap-4 px-5 sm:px-8">
         <NavLink
           to="/"
           className="flex min-h-11 items-center font-serif text-2xl tracking-[0.25em] text-ink hover:text-ink"

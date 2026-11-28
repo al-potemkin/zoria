@@ -34,8 +34,9 @@ const optionsMaxHeight = `${visibleOptions * optionRowRem}rem`
  * selectable, just muted. The frontend only sends the selection; the combination logic
  * (OR inside a filter, AND between filters) belongs to the backend.
  *
- * Every category is a native `<details>`: the customer can fold what they do not need, and
- * the disclosure, its keyboard and its announcement come from the platform, not from us.
+ * Every many-option category is a native `<details>`: the customer can fold what they do not
+ * need, and the disclosure, its keyboard and its announcement come from the platform, not
+ * from us. The one availability switch is not folded — it has nothing to reveal.
  */
 export function FilterPanel({
   filters,
@@ -143,24 +144,25 @@ export function FilterPanel({
         <PriceGroup filters={filters} bounds={facets?.price} onChange={onChange} />
       </Group>
 
-      <Group
-        title={strings.catalogue.groups.inStock}
-        chosen={filters.inStock ? [strings.catalogue.groups.inStock] : []}
-      >
+      {/*
+        One checkbox is not a category to fold, and it does not need a heading of its own —
+        the control already says «В наличии». It stays on screen, below the groups, always.
+      */}
+      <div className="border-t border-sand py-1">
         <Option
           label={strings.catalogue.groups.inStock}
           count={facets?.inStockCount}
           checked={filters.inStock}
           onChange={() => onChange({ inStock: !filters.inStock })}
         />
-      </Group>
+      </div>
 
       {/*
         Below the groups and always rendered: the way out of a filter should not be something
         the customer has to discover by selecting one first. It stays inert while nothing is
         chosen, because `reset` rewrites the whole URL — the chosen sort included.
       */}
-      <div className="border-t border-sand pb-2 pt-4">
+      <div className="pb-2 pt-3">
         <Button
           variant="ghost"
           className="w-full justify-center"
@@ -217,7 +219,7 @@ function Group({
 
   return (
     <details
-      className="border-t border-sand"
+      className="border-t border-sand first:border-t-0"
       aria-labelledby={titleId}
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
@@ -255,7 +257,7 @@ function Group({
             onChange={(event) => onQueryChange(event.target.value)}
             placeholder={placeholder}
             aria-label={searchLabel}
-            className="min-h-11 w-full border border-sand bg-ivory py-1 pl-9 pr-3 text-sm text-ink placeholder:text-muted focus:outline-2 focus:outline-offset-2 focus:outline-accent"
+            className="min-h-11 w-full border border-sand bg-ivory py-1 pl-9 pr-3 text-sm text-ink placeholder:text-muted focus:outline-none focus-visible:outline-none"
           />
         </div>
       ) : null}
@@ -340,6 +342,18 @@ const clamp = (value: number, low: number, high: number): number =>
 /** Only digits are kept: the fields have no steppers and cannot hold "12e5" or "3 400,". */
 const digitsOnly = (value: string): string => value.replace(/\D/g, '')
 
+/**
+ * A typed price cannot leave the range the backend reported for the active filters: anything
+ * above the upper limit is pulled back to it, so a field and the slider under it agree and a
+ * search for prices nobody sells is never sent.
+ */
+function boundedDigits(value: string, cap: number | undefined): string {
+  const digits = digitsOnly(value).replace(/^0+(?=\d)/, '').slice(0, 9)
+  if (cap === undefined) return digits
+  const limit = Math.max(0, Math.floor(cap))
+  return Number(digits || 0) > limit ? String(limit) : digits
+}
+
 function parsePrice(value: string): number | undefined {
   const parsed = Number(value.trim())
   return value.trim() === '' || !Number.isFinite(parsed) || parsed < 0 ? undefined : parsed
@@ -393,6 +407,21 @@ function PriceGroup({
     return () => clearTimeout(timer)
   }, [nextMin, nextMax, filters.priceMin, filters.priceMax, onChange])
 
+  /**
+   * While typing, only the upper limit is enforced (waiting for the lower one would fight the
+   * first digits of a valid price). Leaving the field completes the intent: the number is
+   * pulled into the reported range, so an empty or tiny value becomes the real floor.
+   */
+  const snapToRange = (key: keyof PriceInput) => () =>
+    setInput((current) => {
+      const parsed = parsePrice(current[key])
+      if (parsed === undefined || !knownBound(bounds?.min) || !knownBound(bounds?.max)) {
+        return current
+      }
+      const value = clamp(parsed, bounds.min, bounds.max)
+      return value === parsed ? current : { ...current, [key]: String(value) }
+    })
+
   const field = (
     key: keyof PriceInput,
     label: string,
@@ -405,9 +434,13 @@ function PriceGroup({
       placeholder={placeholder}
       aria-label={label}
       onChange={(event) =>
-        setInput((current) => ({ ...current, [key]: digitsOnly(event.target.value) }))
+        setInput((current) => ({
+          ...current,
+          [key]: boundedDigits(event.target.value, bounds?.max),
+        }))
       }
-      className="min-h-11 w-full min-w-0 border border-sand bg-ivory px-3 text-sm text-ink placeholder:text-muted focus:outline-2 focus:outline-offset-2 focus:outline-accent"
+      onBlur={snapToRange(key)}
+      className="min-h-11 w-full min-w-0 border border-sand bg-ivory px-3 text-sm text-ink placeholder:text-muted focus:outline-none focus-visible:outline-none"
     />
   )
 

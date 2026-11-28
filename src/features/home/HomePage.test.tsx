@@ -75,10 +75,14 @@ describe('HomePage', () => {
 
     expect(screen.getAllByRole('link')).toHaveLength(5) // 1 to the catalogue + 4 tiles
     expect(screen.queryByText('Aroma 4')).not.toBeInTheDocument()
-    // The same endpoint and the same default sort as the catalogue: nothing invented.
+    // The same endpoint and the same default sort as the catalogue: nothing invented. And
+    // availability is part of the ask, so a perfume nobody can order never reaches the first
+    // screen a customer sees — the backend leaves it out, we do not hide it here.
     expect(api).toHaveBeenCalledWith(
       '/api/products',
-      expect.objectContaining({ query: expect.objectContaining({ page: 0, size: 4 }) }),
+      expect.objectContaining({
+        query: expect.objectContaining({ page: 0, size: 4, inStock: true }),
+      }),
     )
   })
 

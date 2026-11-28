@@ -315,8 +315,30 @@ test.describe('catalogue filters', () => {
     const caption = tile(page, 1).locator('p').first()
     await expect(caption).toContainText('Nez Noir')
     await expect(caption).toContainText('Арома 1')
+
+    // Brand and name are one voice: same typeface, same size, no small caps between them.
+    const type = await caption.evaluate((el) => {
+      const read = (node: Element) => {
+        const cs = getComputedStyle(node)
+        return [
+          cs.fontFamily,
+          cs.fontSize,
+          cs.fontWeight,
+          cs.textTransform,
+          cs.letterSpacing,
+        ].join('|')
+      }
+      const [brand, productName] = [...el.querySelectorAll('span')]
+      return { brand: read(brand), name: read(productName), lineHeight: getComputedStyle(el).lineHeight }
+    })
+    expect(type.brand).toBe(type.name)
+
+    // The two lines are set close — 1.2 of the size, not the roomy default — while the block
+    // still reserves both of them.
+    const lineHeight = parseFloat(type.lineHeight)
+    expect(lineHeight).toBeLessThanOrEqual(23)
     const captionHeight = (await caption.boundingBox())?.height ?? 0
-    expect(captionHeight).toBeGreaterThanOrEqual(44)
+    expect(captionHeight).toBeGreaterThanOrEqual(Math.round(lineHeight * 2) - 1)
     const priceY = await tile(page, 1).getByText(onePrice(1100)).boundingBox()
     expect(priceY?.y).toBeCloseTo(moneyBox?.y ?? 0, -1)
   })
@@ -462,5 +484,99 @@ test.describe('home', () => {
 
     await expect(page.getByRole('heading', { level: 1 })).toContainText('ZORIA')
     await expect(page.getByRole('alert')).toBeVisible()
+  })
+})
+
+test.describe('catalogue furniture', () => {
+  test.beforeEach(async ({ page }) => {
+    await mockGateway(page)
+  })
+
+  test('gives the filter panel no scrollbar of its own and scrolls only a long list', async ({
+    page,
+  }) => {
+    await mockGateway(page, { brandCount: 26 })
+    await page.setViewportSize({ width: 1280, height: 950 })
+    await page.goto('/catalogue')
+    await expect(page.getByRole('heading', { level: 1, name: 'Каталог' })).toBeVisible()
+    await expect(page.getByRole('checkbox', { name: /Бренд 26/ })).toBeAttached()
+
+    const shape = await page.locator('main aside').evaluate((aside) => {
+      const panel = aside.firstElementChild as HTMLElement
+      const lists = [...panel.querySelectorAll('div')].filter(
+        (box) => (box as HTMLElement).style.maxHeight !== '',
+      )
+      return {
+        pageOverflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        panelOverflow: `${getComputedStyle(panel).overflowX}/${getComputedStyle(panel).overflowY}`,
+        panelScroll: {
+          y: panel.scrollHeight - panel.clientHeight,
+          x: panel.scrollWidth - panel.clientWidth,
+        },
+        lists: lists.map((box) => ({
+          scrolls: box.scrollHeight > box.clientHeight + 1,
+          sideways: box.scrollWidth - box.clientWidth,
+        })),
+      }
+    })
+
+    // Nothing in the filter is a scroll container, so nothing in it can show a scrollbar, and
+    // the page does not run sideways either. The option lists do breathe 6 px past the column —
+    // room so a focus ring is never cut — but where nothing clips, that room is not a scrollbar.
+    expect(shape.pageOverflowX).toBe(0)
+    expect(shape.panelOverflow).toBe('visible/visible')
+    expect(shape.panelScroll.y).toBe(0)
+
+    // The one list that outgrows its ten rows scrolls inside itself — and never sideways.
+    expect(shape.lists[0].scrolls).toBe(true)
+    expect(shape.lists.every((list) => list.sideways === 0)).toBe(true)
+  })
+
+  test('leaves «В наличии» un-folded and draws no spare line in the panel', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 950 })
+    await page.goto('/catalogue')
+    const aside = page.locator('main aside')
+
+    // Only the categories with a list fold; the availability switch is not a disclosure.
+    await expect(aside.locator('summary')).toHaveText(['Бренд', 'Ароматика', 'Пол', 'Объём', 'Цена'])
+    await expect(aside.getByRole('checkbox', { name: /В наличии/ })).toBeVisible()
+
+    const rules = await aside.evaluate((node) => {
+      const groups = [...(node.firstElementChild as HTMLElement).children] as HTMLElement[]
+      const read = (el: HTMLElement) => getComputedStyle(el).borderTopWidth
+      return { first: read(groups[0]), second: read(groups[1]), last: read(groups.at(-1)!) }
+    })
+
+    // The panel opens without a line above «Бренд» and closes without one above «Сбросить»:
+    // the hairline under «Каталог» is the line that starts the whole block.
+    expect(rules).toEqual({ first: '0px', second: '1px', last: '0px' })
+  })
+
+  test('drops the sort menu over the control, straight under the line', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 950 })
+    await page.goto('/catalogue')
+    const select = page.locator('select.sort-control')
+    await select.evaluate((node) => {
+      const el = node as HTMLSelectElement
+      el.value = 'NEWEST'
+      el.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await expect(name(page, 1)).toBeVisible()
+
+    await select.focus()
+    await page.keyboard.press('Alt+ArrowDown')
+    await page.waitForTimeout(300)
+    expect(await select.evaluate((el) => el.matches(':open'))).toBe(true)
+
+    // Where the second option of a menu starting at the control's own top edge sits. A menu
+    // that opened below the control would have its first option there instead, and nothing
+    // would change.
+    const point = await select.evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      return { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + 55) }
+    })
+    await page.mouse.click(point.x, point.y)
+
+    await expect(select).toHaveValue('PRICE_ASC')
   })
 })

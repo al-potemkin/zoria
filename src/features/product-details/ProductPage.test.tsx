@@ -69,6 +69,9 @@ const amount = (value: number) => textIs(formatPrice(value))
  */
 const priceIs = (value: number) => expect(screen.getAllByText(amount(value))).toHaveLength(1)
 const addButton = () => screen.getByRole('button', { name: new RegExp(strings.product.add) })
+/** A volume nobody can order gets no button at all — not a greyed-out one. */
+const noAddButton = () =>
+  expect(screen.queryByRole('button', { name: new RegExp(strings.product.add) })).toBeNull()
 const chip = (volume: number) => screen.getByRole('button', { name: new RegExp(`^${volume} `) })
 
 beforeEach(() => {
@@ -164,19 +167,23 @@ describe('ProductPage', () => {
     expect(screen.getAllByText(strings.catalogue.inStockPlate)).toHaveLength(1)
     expect(chip(30).hasAttribute('disabled')).toBe(true)
     expect(chip(50).hasAttribute('disabled')).toBe(true)
-    expect(addButton().hasAttribute('disabled')).toBe(true)
+    // And the block where a decision would be made is empty of decisions: no button.
+    noAddButton()
   })
 
-  it('puts the sold-out notice and the SKU on one line under the cart button', async () => {
+  it('shows neither a price nor a cart button for a volume that cannot be bought', async () => {
     mockQuery({ data: product({ variants: [soldOut, { ...fifty, inStock: false }] }) })
     renderPage()
 
     const notice = await screen.findByText(strings.catalogue.inStockPlate)
     const line = notice.parentElement
 
+    // What is left to say about this volume: it is unavailable, and this is its SKU.
     expect(line?.textContent).toContain(`${strings.product.skuLabel}: p1-30`)
-    // The line belongs to the block that carries the cart button, so it reads as its caption.
-    expect(line?.previousElementSibling?.contains(addButton())).toBe(true)
+    noAddButton()
+    // Neither volume is quoted: a price would promise something the page refuses to sell.
+    expect(screen.queryByText(amount(2100))).toBeNull()
+    expect(screen.queryByText(amount(3400))).toBeNull()
   })
 
   it('keeps the SKU on that line when something is in stock, without a notice', async () => {
@@ -238,7 +245,9 @@ describe('ProductPage', () => {
     renderPage()
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Ночной ирис' })).toBeTruthy()
-    expect(addButton().hasAttribute('disabled')).toBe(true)
+    // Nothing to press and nothing to pay: the page shows the fact, not a disabled promise.
+    noAddButton()
+    expect(screen.queryByText(amount(3400))).toBeNull()
     expect(useCartStore.getState().lines).toEqual([])
   })
 
@@ -247,7 +256,7 @@ describe('ProductPage', () => {
     renderPage()
 
     expect(await screen.findByText(strings.product.noVariants)).toBeTruthy()
-    expect(addButton().hasAttribute('disabled')).toBe(true)
+    noAddButton()
     // A price is a variant fact; with no variant there is nothing to promise.
     expect(screen.queryByText(amount(3400))).toBeNull()
   })
