@@ -351,10 +351,13 @@ test.describe('catalogue filters', () => {
     await page.goto('/catalogue')
     await expect(name(page, 1)).toBeVisible()
 
-    // A perfume photo is a square here: a rectangular box would cut the flacon.
-    const photo = await tile(page, 2).locator('img').boundingBox()
-    expect(photo).toBeTruthy()
-    expect(Math.abs((photo?.width ?? 0) - (photo?.height ?? 0))).toBeLessThan(2)
+    // A perfume photo is a square here, and the picture is fitted inside that square rather
+    // than cut by it: a flacon loses its meaning when its neck or its base is sawn off.
+    const photo = tile(page, 2).locator('img')
+    const photoBox = await photo.boundingBox()
+    expect(photoBox).not.toBeNull()
+    expect(Math.abs((photoBox?.width ?? 0) - (photoBox?.height ?? 0))).toBeLessThan(2)
+    await expect(photo).toHaveCSS('object-fit', 'contain')
 
     // The card names no size: sizes are chosen under the card, or on the product page.
     await expect(tile(page, 2).getByText(/мл/)).toHaveCount(0)

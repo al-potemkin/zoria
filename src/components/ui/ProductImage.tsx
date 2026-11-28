@@ -21,6 +21,10 @@ const ratios: Record<ImageRatio, string> = {
  * The one image component (AGENTS.md §5). Space is reserved by the aspect ratio, so a
  * slow or broken photograph never shifts the layout. Three states: loading (skeleton),
  * loaded, and unavailable — no `src` at all, or the browser failed to load it.
+ *
+ * A photograph is fitted inside the frame, never cut to fill it (`object-contain`): the bottle
+ * is the reason the customer is looking, and a square that ate its neck or its base would be
+ * a worse square. What does not fit is answered by the cream ground of the frame.
  */
 export function ProductImage({ src, alt, ratio = 'portrait', className = '' }: ProductImageProps) {
   const [failed, setFailed] = useState(false)
@@ -48,7 +52,7 @@ export function ProductImage({ src, alt, ratio = 'portrait', className = '' }: P
           decoding="async"
           onLoad={() => setLoaded(true)}
           onError={() => setFailed(true)}
-          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-200 ${
+          className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-200 ${
             loaded ? 'opacity-100' : 'opacity-0'
           }`}
         />

@@ -8,6 +8,7 @@ import { useCartStore } from '@/features/cart/cart-store'
 import { AppError } from '@/lib/errors'
 import { formatPrice } from '@/lib/format'
 import { strings } from '@/lib/strings'
+import { volumeLabel } from '@/features/product-details/mappers'
 import { textIs } from '@/test/queries'
 
 vi.mock('@/features/product-details/queries', () => ({
@@ -75,8 +76,6 @@ const noAddButton = () =>
 /** Volumes are a menu now: the page asks the platform which size is chosen. */
 const volumeMenu = () =>
   screen.getByRole('combobox', { name: new RegExp(strings.product.volumeLabel) })
-const volumeOption = (volume: number) =>
-  screen.getByRole('option', { name: new RegExp(`^${volume} `) })
 const chooseVolume = (volume: number) =>
   fireEvent.change(volumeMenu(), { target: { value: `p1-${volume}` } })
 
@@ -123,9 +122,9 @@ describe('ProductPage', () => {
     await screen.findByText('p1-50')
     priceIs(3400)
     expect(volumeMenu()).toHaveValue('p1-50')
-    // The sold-out volume is listed, not hidden — the menu says why it is not a choice.
-    expect(volumeOption(30)).toBeDisabled()
-    expect(volumeOption(30).textContent).toContain(strings.catalogue.outOfStockOption)
+    // A size the shop cannot ship is not a choice, so it is not in the menu at all.
+    expect(screen.queryByRole('option', { name: /^30 / })).toBeNull()
+    expect(screen.getAllByRole('option')).toHaveLength(2)
   })
 
   it('follows the volume the catalogue link asked for', async () => {
@@ -149,62 +148,67 @@ describe('ProductPage', () => {
     expect(addButton().hasAttribute('disabled')).toBe(false)
   })
 
-  it('makes a sold-out volume impossible to choose, while saying so', async () => {
-    mockQuery({ data: product() })
-    renderPage()
-
-    const soldOutOption = await screen.findByRole('option', { name: /^30 / })
-    expect(soldOutOption).toBeDisabled()
-    // Muted is not the same as hidden: the reason is in the option itself.
-    expect(soldOutOption.textContent).toContain(strings.catalogue.outOfStockOption)
-
-    // The menu still holds the volume that can be bought, and the page still prices it.
-    expect(volumeMenu()).toHaveValue('p1-50')
-    await waitFor(() => priceIs(3400))
-  })
-
-  it('states one sold-out notice for the product, not one per volume', async () => {
+  it('offers no menu when every volume is bought out', async () => {
     mockQuery({ data: product({ variants: [soldOut, { ...fifty, inStock: false }] }) })
     renderPage()
 
     await screen.findByRole('heading', { level: 1, name: 'Ночной ирис' })
 
-    // Two volumes, both unavailable, one sentence — it is a fact about the product now, so
-    // the menu stays a list of sizes instead of repeating the reason three times.
+    // Nothing to choose means nothing to draw: no menu, and one sentence where it stood.
+    expect(screen.queryByRole('combobox')).toBeNull()
     expect(screen.getAllByText(strings.catalogue.inStockPlate)).toHaveLength(1)
-    expect(volumeOption(30)).toBeDisabled()
-    expect(volumeOption(50)).toBeDisabled()
-    expect(volumeOption(30).textContent).not.toContain(strings.catalogue.outOfStockOption)
     // And the block where a decision would be made is empty of decisions: no button.
     noAddButton()
   })
 
-  it('shows neither a price nor a cart button for a volume that cannot be bought', async () => {
-    mockQuery({ data: product({ variants: [soldOut, { ...fifty, inStock: false }] }) })
+  it('refuses a link to a volume it cannot ship, and shows one it can', async () => {
+    mockQuery({ data: product() })
+    renderPage('/products/p-1?volume=30')
+
+    // The link asked for the bought-out size. Showing it would offer a choice the page then
+    // has to take away, so the first size that can be ordered is shown instead.
+    await screen.findByText('p1-50')
+    priceIs(3400)
+    expect(volumeMenu()).toHaveValue('p1-50')
+    expect(screen.queryByRole('option', { name: /^30 / })).toBeNull()
+  })
+
+  it('shows the sizes still on offer and not the ones already bought out', async () => {
+    mockQuery({ data: product({ variants: [soldOut, { ...fifty, inStock: false }, hundred] }) })
     renderPage()
 
-    const notice = await screen.findByText(strings.catalogue.inStockPlate)
-    const line = notice.parentElement
+    await screen.findByText('p1-100')
+    expect(volumeMenu()).toHaveValue('p1-100')
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      volumeLabel(100),
+    ])
+    expect(screen.queryByText('p1-30')).toBeNull()
+    expect(screen.queryByText('p1-50')).toBeNull()
+  })
 
-    // What is left to say about this volume: it is unavailable, and this is its SKU.
-    expect(line?.textContent).toContain(`${strings.product.skuLabel}: p1-30`)
+  it('shows neither a price nor a cart button while nothing is on offer', async () => {
+    mockQuery({ data: product({ variants: [{ ...fifty, inStock: false }] }) })
+    renderPage()
+
+    await screen.findByText(strings.catalogue.inStockPlate)
+
     noAddButton()
-    // Neither volume is quoted: a price would promise something the page refuses to sell.
-    expect(screen.queryByText(amount(2100))).toBeNull()
+    // A single size, sold out: the page says so without naming the size it cannot ship.
+    expect(screen.queryByText('p1-50')).toBeNull()
     expect(screen.queryByText(amount(3400))).toBeNull()
   })
 
-  it('keeps the SKU on that line when something is in stock, without a notice', async () => {
+  it('keeps the SKU above the button when something is in stock, without a notice', async () => {
     mockQuery({ data: product() })
     renderPage()
 
     const sku = await screen.findByText(/^p1-50$/)
-    const row = sku.parentElement?.parentElement
+    const line = sku.parentElement
 
-    expect(sku.parentElement?.textContent).toBe(`${strings.product.skuLabel}: p1-50`)
-    expect(row?.textContent).not.toContain(strings.catalogue.inStockPlate)
+    expect(line?.textContent).toBe(`${strings.product.skuLabel}: p1-50`)
+    expect(line?.textContent).not.toContain(strings.catalogue.inStockPlate)
     // The SKU line is the last thing before the button: read it, then press.
-    expect(row?.nextElementSibling?.contains(addButton())).toBe(true)
+    expect(line?.nextElementSibling?.contains(addButton())).toBe(true)
   })
 
   it('writes the description into the block with gender and profile', async () => {

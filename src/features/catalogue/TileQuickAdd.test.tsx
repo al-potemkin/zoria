@@ -97,7 +97,7 @@ describe('TileQuickAdd', () => {
     expect(trigger()).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('marks a sold-out size in the menu and opens on one that can be ordered', () => {
+  it('leaves a bought-out size out of the menu and opens on the first one it can ship', () => {
     show([
       variant({ inStock: false }),
       variant({ sku: 'p1-100', volumeMl: 100, price: 5400 }),
@@ -105,9 +105,12 @@ describe('TileQuickAdd', () => {
     ])
     fireEvent.click(trigger())
 
-    const soldOut = row(50)
-    expect(soldOut).toHaveAttribute('aria-disabled', 'true')
-    expect(soldOut.textContent).toContain(strings.catalogue.outOfStockOption)
+    // A size the shop cannot ship is not a row a customer can be offered and then denied.
+    expect(screen.queryByText('50 ' + strings.catalogue.ml)).toBeNull()
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      '100 ' + strings.catalogue.ml,
+      '30 ' + strings.catalogue.ml,
+    ])
     // The menu opens on the first size that can actually be ordered.
     expect(trigger()).toHaveAccessibleName(`${strings.product.volumeLabel}: 100 мл`)
   })
@@ -137,17 +140,18 @@ describe('TileQuickAdd', () => {
     expect(screen.queryByRole('listbox')).toBeNull()
   })
 
-  it('refuses a size that cannot be ordered', () => {
+  it('offers nothing to refuse, because nothing unbuyable is offered', () => {
     show([
       variant({ inStock: false }),
       variant({ sku: 'p1-100', volumeMl: 100, price: 5400 }),
       variant({ sku: 'p1-30', volumeMl: 30, price: 2100 }),
     ])
     fireEvent.click(trigger())
-    fireEvent.click(row(50))
 
+    // The sold-out size has no row to click, so there is no click to refuse and no list left
+    // hanging under a cursor that was chasing it.
+    expect(screen.queryByRole('option', { name: /^50 / })).toBeNull()
     expect(pick).not.toHaveBeenCalled()
-    expect(screen.getByRole('listbox')).toBeInTheDocument()
   })
 
   it('writes the last size that can be ordered instead of a one-choice menu', () => {

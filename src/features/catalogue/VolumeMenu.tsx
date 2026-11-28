@@ -2,11 +2,11 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 import { strings } from '@/lib/strings'
 import { scrollbarSkin } from '@/features/catalogue/filter-styles'
-import { canAdd, volumeLabel } from '@/features/product-details/mappers'
+import { volumeLabel } from '@/features/product-details/mappers'
 import type { ProductVariantView } from '@/features/product-details/mappers'
 
 type VolumeMenuProps = {
-  /** Every size the perfume is sold in, including the ones that cannot be ordered. */
+  /** The sizes that can be ordered — and only those, so every row of the list is a real choice. */
   variants: ProductVariantView[]
   /** The size the menu is set to. */
   value: ProductVariantView
@@ -27,17 +27,15 @@ type VolumeMenuProps = {
  * follow it. Here the rows are elements, so hovering 100 мл can put 100 мл's price on the
  * card while the menu stays open.
  *
- * The list is a `listbox` with focusable rows — arrow keys move, Enter or Space chooses,
- * Escape goes back to the button, and the size that cannot be ordered is present but
- * unreachable, exactly as it is on the product page.
+ * The list is a `listbox` with focusable rows — arrow keys move, Enter or Space chooses, and
+ * Escape goes back to the button. Sizes that are not in stock are not in the list at all
+ * (owner request): the card says «Нет в наличии» about the perfume when none of them are.
  */
 export function VolumeMenu({ variants, value, onChange, onPreview }: VolumeMenuProps) {
   const [open, setOpen] = useState(false)
   const listId = useId()
   const button = useRef<HTMLButtonElement>(null)
   const rows = useRef(new Map<string, HTMLLIElement>())
-
-  const buyable = variants.filter(canAdd)
 
   // Opening puts the focus on the size the menu is set to. Nothing else re-runs it: the
   // preview price re-renders this component while the pointer travels, and a stray focus
@@ -55,19 +53,18 @@ export function VolumeMenu({ variants, value, onChange, onPreview }: VolumeMenuP
   }
 
   function choose(variant: ProductVariantView, restoreFocus = false) {
-    if (!canAdd(variant)) return
     onChange(variant)
     close(restoreFocus)
   }
 
   function moveFocus(from: HTMLElement, delta: number) {
-    const sizes = buyable.map((variant) => variant.sku)
+    const sizes = variants.map((variant) => variant.sku)
     const current = sizes.indexOf(from.dataset.sku ?? '')
     const next = current === -1 ? 0 : Math.min(Math.max(current + delta, 0), sizes.length - 1)
     const target = sizes[next] ? rows.current.get(sizes[next]) : undefined
     if (!target) return
     target.focus()
-    onPreview(buyable[next] ?? null)
+    onPreview(variants[next] ?? null)
   }
 
   function onRowKeyDown(event: React.KeyboardEvent<HTMLLIElement>) {
@@ -84,14 +81,14 @@ export function VolumeMenu({ variants, value, onChange, onPreview }: VolumeMenuP
     }
     if (event.key === 'Home') {
       event.preventDefault()
-      const first = rows.current.get(buyable[0]?.sku ?? '')
+      const first = rows.current.get(variants[0]?.sku ?? '')
       first?.focus()
-      onPreview(buyable[0] ?? null)
+      onPreview(variants[0] ?? null)
       return
     }
     if (event.key === 'End') {
       event.preventDefault()
-      const last = buyable[buyable.length - 1]
+      const last = variants[variants.length - 1]
       if (!last) return
       rows.current.get(last.sku)?.focus()
       onPreview(last)
@@ -167,7 +164,6 @@ export function VolumeMenu({ variants, value, onChange, onPreview }: VolumeMenuP
           className={`absolute inset-x-0 top-full z-40 mt-0.5 max-h-44 overflow-y-auto border border-sand bg-ivory py-1 shadow-soft ${scrollbarSkin}`}
         >
           {variants.map((variant) => {
-            const enabled = canAdd(variant)
             const selected = variant.sku === value.sku
             return (
               <li
@@ -179,19 +175,13 @@ export function VolumeMenu({ variants, value, onChange, onPreview }: VolumeMenuP
                 data-sku={variant.sku}
                 role="option"
                 aria-selected={selected}
-                aria-disabled={enabled ? undefined : true}
                 tabIndex={-1}
-                onPointerEnter={() => onPreview(enabled ? variant : null)}
+                onPointerEnter={() => onPreview(variant)}
                 onClick={() => choose(variant)}
                 onKeyDown={onRowKeyDown}
-                className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 text-sm outline-none motion-reduce:transition-none ${
-                  enabled ? 'hover:bg-sand/50 focus:bg-sand/60' : 'cursor-default text-muted'
-                }`}
+                className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 text-sm outline-none transition-colors hover:bg-sand/50 focus:bg-sand/60 motion-reduce:transition-none"
               >
-                <span>
-                  {volumeLabel(variant.volumeMl)}
-                  {enabled ? '' : ` (${strings.catalogue.outOfStockOption})`}
-                </span>
+                <span>{volumeLabel(variant.volumeMl)}</span>
                 {selected ? <Check size={14} aria-hidden="true" className="shrink-0 text-accent" /> : null}
               </li>
             )

@@ -69,7 +69,7 @@ export function TileQuickAdd({ tile, onPreview, chosen, onPick }: TileQuickAddPr
     return <p className="text-sm text-muted">{strings.catalogue.inStockPlate}</p>
   }
 
-  const offered = resolveVariant(variants, chosen?.sku ?? null)
+  const offered = resolveVariant(buyable, chosen?.sku ?? null)
   const variant = canAdd(offered) ? offered : buyable[0]
 
   return (
@@ -85,7 +85,7 @@ export function TileQuickAdd({ tile, onPreview, chosen, onPick }: TileQuickAddPr
         <p className="min-h-11 text-sm leading-[2.75rem]">{volumeLabel(variant.volumeMl)}</p>
       ) : (
         <VolumeMenu
-          variants={variants}
+          variants={buyable}
           value={variant}
           onChange={onPick}
           onPreview={onPreview}

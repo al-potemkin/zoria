@@ -160,9 +160,11 @@ test.describe('product page', () => {
     await expect(shownPrice(page, 3400)).toBeVisible()
     await expect(page.getByText('p-1-50', { exact: true })).toBeVisible()
     await expect(volumeMenu(page)).toHaveValue('p-1-50')
-    // A menu names only volumes; the price of the chosen one is written once, above it.
+    // A menu names only volumes — the price of the chosen one is written once, above it — and
+    // it names only the volumes the shop can actually ship.
     expect(await volumeOption(page, 50).textContent()).toBe('50 мл')
     expect(await volumeOption(page, 100).textContent()).toBe('100 мл')
+    await expect(volumeOption(page, 30)).toHaveCount(0)
     await expect(shownPrice(page, 3400)).toHaveCount(1)
   })
 
@@ -229,10 +231,9 @@ test.describe('product page', () => {
     await expect(page.getByText('p-1-100', { exact: true })).toBeVisible()
     await expect(volumeMenu(page)).toHaveValue('p-1-100')
 
-    // The sold-out volume is listed and says why, but it cannot be selected: the page keeps
-    // quoting the volume that can actually be bought.
-    await expect(volumeOption(page, 30)).toContainText('нет в наличии')
-    await expect(volumeOption(page, 30)).toBeDisabled()
+    // A volume that is not in stock is not offered at all: the menu holds the two the shop
+    // can ship, and the page keeps quoting a volume that can actually be bought.
+    await expect(volumeOption(page, 30)).toHaveCount(0)
     await expect(shownPrice(page, 5400)).toBeVisible()
     await expect(page.getByText('p-1-100', { exact: true })).toBeVisible()
   })
@@ -257,13 +258,12 @@ test.describe('product page', () => {
     await expect(shownPrice(page, 3400)).toHaveCount(0)
     await expect(shownPrice(page, 2100)).toHaveCount(0)
 
-    // It is a fact about the product: stated once, together with the SKU — not repeated on
-    // every volume, and the menu says nothing about availability because all of it is out.
+    // It is a fact about the product, stated once. There is no size to choose from, so there
+    // is no menu — and neither of the two sold-out sizes is named anywhere on the page.
     await expect(page.getByText('Нет в наличии')).toHaveCount(1)
-    await expect(volumeOption(page, 30)).toBeDisabled()
-    await expect(volumeOption(page, 50)).toBeDisabled()
-    expect(await volumeOption(page, 30).textContent()).toBe('30 мл')
-    await expect(page.getByText('Нет в наличии').locator('..')).toContainText('Артикул: p-1-30')
+    await expect(volumeMenu(page)).toHaveCount(0)
+    await expect(page.getByText('p-1-30', { exact: true })).toHaveCount(0)
+    await expect(page.getByText('p-1-50', { exact: true })).toHaveCount(0)
 
     // The cart stays empty, so the header shows no badge at all.
     await expect(cartLink(page)).toHaveText('Корзина')
@@ -355,6 +355,35 @@ test.describe('product page', () => {
 
     await page.getByRole('button', { name: 'Фото 2' }).click()
     await expect(strip.getByText('2 из 2')).toBeVisible()
+  })
+
+  test('fits a photograph inside the square instead of cutting it', async ({ page }) => {
+    await mockGateway(page)
+    // A picture twice as wide as it is tall, in a frame that is square: the one case where
+    // «fill the box» and «fit inside the box» give different pictures.
+    await page.route(/cdn\.example/, (route) =>
+      route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"></svg>',
+      }),
+    )
+    await page.goto('/products/p-1')
+
+    const hero = page.getByRole('img', { name: 'Écharde, Maison Zoria' }).first()
+    await expect(hero).toBeVisible()
+
+    // The picture really is the wide one, and the frame really is a square.
+    const natural = await hero.evaluate((node) => {
+      const image = node as HTMLImageElement
+      return [image.naturalWidth, image.naturalHeight]
+    })
+    expect(natural).toEqual([200, 100])
+    const box = await hero.boundingBox()
+    expect(box).not.toBeNull()
+    expect(Math.abs((box?.width ?? 0) - (box?.height ?? 0))).toBeLessThanOrEqual(2)
+
+    // So the only way the whole flacon is on screen is the fitted rule.
+    await expect(hero).toHaveCSS('object-fit', 'contain')
   })
 
   test('answers a product the gateway does not know in the customer’s language', async ({ page }) => {

@@ -3,6 +3,11 @@ import { strings } from '@/lib/strings'
 import { volumeLabel, type ProductVariantView } from '@/features/product-details/mappers'
 
 type VolumeSelectProps = {
+  /**
+   * The sizes on offer. Only the ones the shop can actually ship belong here (owner
+   * request): a size that is not in stock is not a choice, and a menu of choices does not
+   * hold dead ends. The page says «Нет в наличии» about the perfume when none of them are.
+   */
   variants: ProductVariantView[]
   /** The variant the page has resolved, so the menu always matches the price shown. */
   selectedSku: string | null
@@ -14,21 +19,11 @@ type VolumeSelectProps = {
  * price belongs to the variant). The label is visible and the control is a real `select`, so
  * the keyboard, the announcements and — where `appearance: base-select` is supported — the
  * drawn list come from the platform.
- *
- * A volume that cannot be bought stays in the list and says so, but is `disabled`: it is not
- * a choice, and pressing it would only produce a price the customer cannot pay. A deep link
- * to such a volume still displays it, and the page states «Нет в наличии» once beside the SKU.
  */
 export function VolumeSelect({ variants, selectedSku, onSelect }: VolumeSelectProps) {
   if (variants.length === 0) {
     return <p className="text-sm text-muted">{strings.product.noVariants}</p>
   }
-
-  /**
-   * When every volume is sold out, «нет в наличии» belongs to the product, not to each of
-   * the three options: the page says it once, and the menu stays a list of sizes.
-   */
-  const nothingInStock = variants.every((variant) => !variant.inStock)
 
   return (
     <label className="flex flex-col gap-1.5">
@@ -44,9 +39,8 @@ export function VolumeSelect({ variants, selectedSku, onSelect }: VolumeSelectPr
           onChange={(event) => onSelect(event.target.value)}
         >
           {variants.map((variant) => (
-            <option key={variant.sku} value={variant.sku} disabled={!variant.inStock}>
+            <option key={variant.sku} value={variant.sku}>
               {volumeLabel(variant.volumeMl)}
-              {variant.inStock || nothingInStock ? '' : ` (${strings.catalogue.outOfStockOption})`}
             </option>
           ))}
         </select>

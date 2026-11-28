@@ -10,7 +10,7 @@ import { genderLabel, scentLabel } from '@/lib/labels'
 import { strings } from '@/lib/strings'
 import { toAppError } from '@/lib/errors'
 import { useProductDetail } from '@/features/product-details/queries'
-import { resolveVariant, toProductView } from '@/features/product-details/mappers'
+import { resolveVariant, canAdd, toProductView } from '@/features/product-details/mappers'
 import { ImageCarousel } from '@/features/product-details/ImageCarousel'
 import { VolumeSelect } from '@/features/product-details/VolumeSelect'
 import { AddToCartButton } from '@/features/product-details/AddToCartButton'
@@ -50,8 +50,33 @@ export function ProductPage() {
   if (!product) return <ProductNotFound />
 
   const volumeParam = searchParams.get('volume')
+
+  /**
+   * The sizes on offer: only the ones the shop can actually ship (owner request). A volume
+   * that is not in stock is not a choice, so it is not listed anywhere on this page; when
+   * none of them are, the page states that once, where the choice would have been.
+   */
+  const orderable = product.variants.filter(canAdd)
+
+  /**
+   * Nothing to choose, and why: no size exists for this perfume at all, or every size there
+   * is has been bought out. Stated where the menu would otherwise be — a page that cannot
+   * sell this perfume offers neither a price nor a button.
+   */
+  const nothingOnOffer =
+    orderable.length > 0
+      ? null
+      : product.variants.length === 0
+        ? { text: strings.product.noVariants, tone: 'text-sm text-muted' }
+        : { text: strings.catalogue.inStockPlate, tone: 'font-medium text-danger' }
+
+  /**
+   * What is displayed and what is added are always the same variant, so the price, the SKU
+   * and the menu can never contradict one another. A link to a volume that is not on offer
+   * cannot put it on the page: the first volume that is on offer is shown instead.
+   */
   const variant = resolveVariant(
-    product.variants,
+    orderable,
     pickedSku,
     volumeParam === null ? null : Number(volumeParam),
   )
@@ -113,12 +138,12 @@ export function ProductPage() {
             Money, size, code, action — the order a decision is made in. Price, SKU and
             availability belong to the selected variant, never to the product (AGENTS.md §7).
 
-            A volume that cannot be bought gets neither price nor button: the line under the
-            menu says «Нет в наличии» once, and a block with nothing inviting in it is the
-            honest shape of «you cannot order this now».
+            Only volumes the shop can ship are offered, so a chosen volume is always a volume
+            that can be bought: a page that cannot sell this perfume shows neither price nor
+            menu nor button — one statement instead, in the place the menu would occupy.
           */}
           <div className="border-t border-sand pt-6">
-            {variant?.inStock ? (
+            {variant ? (
               // The one place this variant's price is written; it changes under the user's
               // fingers as the menu moves, so it is the page's live region.
               <p aria-live="polite" className="mb-5">
@@ -126,30 +151,28 @@ export function ProductPage() {
               </p>
             ) : null}
 
-            <VolumeSelect
-              variants={product.variants}
-              selectedSku={variant?.sku ?? null}
-              onSelect={setPickedSku}
-            />
+            {nothingOnOffer ? (
+              <p aria-live="polite" className={nothingOnOffer.tone}>
+                {nothingOnOffer.text}
+              </p>
+            ) : (
+              <VolumeSelect
+                variants={orderable}
+                selectedSku={variant?.sku ?? null}
+                onSelect={setPickedSku}
+              />
+            )}
 
-            {/* Availability on the left, SKU on the right, on the line directly above the
-                button: one place to look at before pressing, and the SKU never jumps when the
-                availability changes because the left slot is always there. */}
+            {/* The code sits at the right edge of the menu's width, directly above the
+                button: one place to look at before pressing. */}
             {variant ? (
-              <p className="mt-2 flex w-full flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                {variant.inStock ? (
-                  <span aria-hidden="true" />
-                ) : (
-                  <span className="text-sm text-muted">{strings.catalogue.inStockPlate}</span>
-                )}
-                <span className="text-[11px] text-muted">
-                  {strings.product.skuLabel}:{' '}
-                  <span className="font-medium">{variant.sku}</span>
-                </span>
+              <p className="mt-2 text-right text-[11px] text-muted">
+                {strings.product.skuLabel}:{' '}
+                <span className="font-medium">{variant.sku}</span>
               </p>
             ) : null}
 
-            {variant?.inStock ? (
+            {variant ? (
               <AddToCartButton product={product} variant={variant} className="mt-4" />
             ) : null}
           </div>
