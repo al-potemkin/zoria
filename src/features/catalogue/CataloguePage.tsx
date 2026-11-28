@@ -60,8 +60,12 @@ export function CataloguePage() {
               take what is left and wrap inside it; on a phone there is not room for all three,
               so the tags and the sort go to a second line together and the button keeps the
               first to itself. They are above the empty state as much as above the grid: when
-              nothing matches, this is where the customer sees what to drop. */}
-          <div className="flex flex-wrap items-end gap-3">
+              nothing matches, this is where the customer sees what to drop.
+
+              `items-start`, and not `items-end`, is what keeps the sort still (owner request):
+              the row grows only downwards, so a second line of tags extends under the controls
+              instead of dragging the sort down with the row's bottom edge. */}
+          <div className="flex flex-wrap items-start gap-3">
             <FilterDialog
               filters={filters}
               facets={facets.data}
@@ -152,7 +156,9 @@ export function CataloguePage() {
  */
 function SortSelect({ sort, onChange }: { sort: ProductSort; onChange: (sort: ProductSort) => void }) {
   return (
-    <div className="relative ml-auto shrink-0">
+    // `mt-1` is the 4 px the sort control (36 px) lacks against the filter button (44 px): the
+    // row pins both to its top, and this puts the two of them on one centre line.
+    <div className="relative mt-1 ml-auto shrink-0">
       <select
         aria-label={strings.catalogue.sortBy}
         value={sort}

@@ -27,8 +27,11 @@ type ActiveFiltersProps = {
  * It sits in the row of tools, next to the sort (owner request), so it takes the room the two
  * controls leave — `flex-1`, but `min-w-0` and a `basis` of its own so that what is left is
  * never too little: when the row cannot hold all three, the tags and the sort move to their
- * own line together rather than squeezing the tags into a column. With no filters chosen there
- * is no row at all — a label for an empty strip would say nothing.
+ * own line together rather than squeezing the tags into a column. Its `min-h-11` is the height
+ * of the control beside it, so one line of tags stands on the same centre line as the sort,
+ * and a second line — or a third — grows **downwards**, into room that belongs to nobody, and
+ * the sort does not move (owner request). With no filters chosen there is no row at all — a
+ * label for an empty strip would say nothing.
  *
  * It displays the URL and nothing else: removing a tag calls the same two functions a checkbox
  * calls, so there is still one source of truth.
@@ -85,7 +88,7 @@ export function ActiveFilters({ filters, onToggle, onChange }: ActiveFiltersProp
     <div
       role="group"
       aria-label={strings.catalogue.activeFilters}
-      className="min-w-0 flex-1 basis-40 flex flex-wrap items-center gap-2"
+      className="min-h-11 min-w-0 flex-1 basis-40 flex flex-wrap content-start items-center gap-2"
     >
       {chips.map((chip) => (
         <button

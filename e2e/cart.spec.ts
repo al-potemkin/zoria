@@ -274,17 +274,19 @@ test.describe('cart', () => {
     const card = row(page, 'Écharde', '50 мл')
     await expect(card).toBeVisible()
 
-    const brand = card.getByText('Maison Zoria', { exact: true })
+    // Both words of "what it is" are a way to get there (owner request): the name leads to
+    // the perfume, the brand to the shelf of that brand in the catalogue.
+    const brand = card.getByRole('link', { name: 'Maison Zoria', exact: true })
     const name = card.getByRole('link', { name: 'Écharde', exact: true })
     const volume = card.getByText('50 мл', { exact: true })
     const stepper = card.getByRole('spinbutton', { name: 'Количество' })
-    const unitLabel = card.getByText('Цена за штуку', { exact: true })
-    // Every price on the line is written by the one money element (`Price`): the unit price
-    // first, the sum of the line second.
-    const amounts = card.locator('span.tabular-nums')
-    await expect(amounts).toHaveCount(2)
-    const unitValue = amounts.nth(0)
-    const totalValue = amounts.nth(1)
+    // One number is left on the line — the sum of it. Neither «Цена за штуку» nor «Сумма» is
+    // printed: the row has just said which perfume and how many.
+    const amount = card.locator('span.tabular-nums')
+    await expect(amount).toHaveCount(1)
+    await expect(card).not.toContainText('Цена за штуку')
+    await expect(card).not.toContainText('Сумма')
+    const total = amount.first()
     const remove = card.getByRole('button', { name: 'Удалить Écharde' })
 
     const photo = await card.locator('img').boundingBox()
@@ -292,32 +294,19 @@ test.describe('cart', () => {
     const nameBox = await name.boundingBox()
     const volumeBox = await volume.boundingBox()
     const step = await stepper.boundingBox()
-    const label = await unitLabel.boundingBox()
-    const unit = await unitValue.boundingBox()
-    const sum = await totalValue.boundingBox()
+    const sum = await total.boundingBox()
     const trash = await remove.boundingBox()
     const rowBox = await card.boundingBox()
-    for (const box of [
-      photo,
-      brandBox,
-      nameBox,
-      volumeBox,
-      step,
-      label,
-      unit,
-      sum,
-      trash,
-      rowBox,
-    ]) {
+    for (const box of [photo, brandBox, nameBox, volumeBox, step, sum, trash, rowBox]) {
       expect(box).not.toBeNull()
     }
-    if (!photo || !brandBox || !nameBox || !volumeBox || !step || !label || !unit || !sum || !trash || !rowBox) {
+    if (!photo || !brandBox || !nameBox || !volumeBox || !step || !sum || !trash || !rowBox) {
       return
     }
 
     // Section 1 · the photograph, and to its right the brand and the name on ONE line — the
     // brand starts where the name does not, and the two overlap vertically, which is what
-    // "one line" means for a 11 px small-caps and an 18 px serif sitting on one baseline.
+    // "one line" means for two words of one size sitting on one baseline.
     expect(brandBox.x).toBeLessThan(nameBox.x)
     expect(brandBox.y).toBeLessThan(nameBox.y + nameBox.height)
     expect(brandBox.y + brandBox.height).toBeGreaterThan(nameBox.y)
@@ -327,7 +316,7 @@ test.describe('cart', () => {
 
     // Sections 1, 2, 3, in that order from the left edge to the right one.
     expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(step.x + 1)
-    expect(step.x + step.width).toBeLessThanOrEqual(label.x + 1)
+    expect(step.x + step.width).toBeLessThanOrEqual(sum.x + 1)
     expect(sum.x + sum.width).toBeLessThanOrEqual(trash.x)
     // The basket is not crowded against the money (owner: "with some spacing").
     expect(trash.x - (sum.x + sum.width)).toBeGreaterThanOrEqual(12)
@@ -342,21 +331,21 @@ test.describe('cart', () => {
       expect(box.y + box.height).toBeGreaterThan(waist)
     }
 
-    // The label and its number are one thought: they sit on one line.
-    expect(Math.abs(unit.y - label.y)).toBeLessThan(unit.height)
-
-    // The two numbers of the line speak one voice — same typeface — and the sum of the line
-    // is the louder of the two.
-    const voice = await totalValue.evaluate((el) => ({
+    // The brand and the name are one voice (owner request): same typeface, same size — and
+    // both are links, one to the perfume and one to the shelf of the brand.
+    const voice = (el: HTMLElement) => ({
       family: getComputedStyle(el).fontFamily,
       size: getComputedStyle(el).fontSize,
-    }))
-    const unitVoice = await unitValue.evaluate((el) => ({
-      family: getComputedStyle(el).fontFamily,
-      size: getComputedStyle(el).fontSize,
-    }))
-    expect(voice.family).toBe(unitVoice.family)
-    expect(parseFloat(voice.size)).toBeGreaterThan(parseFloat(unitVoice.size))
+    })
+    const nameVoice = await name.evaluate(voice)
+    const brandVoice = await brand.evaluate(voice)
+    expect(brandVoice.family).toBe(nameVoice.family)
+    expect(brandVoice.size).toBe(nameVoice.size)
+    // Grown from the 18 px the name used to be, as the owner asked.
+    expect(parseFloat(nameVoice.size)).toBeGreaterThanOrEqual(20)
+    expect(await brand.getAttribute('href')).toContain('/catalogue?brand=Maison')
+    // The photograph grew with them.
+    expect(photo.width).toBeGreaterThanOrEqual(96)
   })
 
   test('restacks the cart line as the screen narrows, without a horizontal scrollbar', async ({

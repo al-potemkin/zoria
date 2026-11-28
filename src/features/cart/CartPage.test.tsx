@@ -71,8 +71,10 @@ describe('CartPage', () => {
 
     await waitFor(() => expect(screen.getByText(strings.cart.priceChanged)).toBeInTheDocument())
 
-    // The new price is what is displayed and totalled; the old one is struck through.
-    expect(screen.getByText(textIs(formatPrice(3400)), { selector: 'span.text-sm' })).toBeInTheDocument()
+    // The new price is what the line is totalled at, and the summary says so too; the stored
+    // one is struck through under it. The line prints one number — its sum — not the price of
+    // a single item as well.
+    expect(screen.getByText(textIs(formatPrice(3400)), { selector: 'span.text-lg' })).toBeInTheDocument()
     expect(screen.getByText(textIs(formatPrice(3200)), { selector: 'span.line-through' })).toBeInTheDocument()
     expect(screen.getByText(strings.cart.total)).toBeInTheDocument()
     expect(screen.getByText(textIs(formatPrice(3400)), { selector: 'span.font-serif' })).toBeInTheDocument()
@@ -90,7 +92,7 @@ describe('CartPage', () => {
     expect(stepper()).toHaveValue(2)
     expect(useCartStore.getState().lines[0]?.quantity).toBe(2)
     // The line total and the cart sum are the same number here; the row is what we check.
-    expect(screen.getByText(textIs(formatPrice(6800)), { selector: 'span.font-medium' })).toBeInTheDocument()
+    expect(screen.getByText(textIs(formatPrice(6800)), { selector: 'span.text-lg' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: strings.cart.decrease }))
 

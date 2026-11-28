@@ -201,11 +201,9 @@ export const strings = {
     emptyHint: 'Выберите аромат в каталоге — он появится здесь.',
     toCatalogue: 'Смотреть каталог',
     volume: '{volume} мл',
-    unitPrice: 'Цена за штуку',
     quantity: 'Количество',
     decrease: 'Уменьшить количество',
     increase: 'Увеличить количество',
-    lineTotal: 'Сумма',
     /** The basket at the end of a line is drawn as an icon; this is its name to a screen reader. */
     removeNamed: 'Удалить {name}',
     priceChanged: 'Цена изменилась',

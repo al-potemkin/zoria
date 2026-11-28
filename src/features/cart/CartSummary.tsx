@@ -19,7 +19,10 @@ export function CartSummary({ summary, isRefreshing }: { summary: CartSummaryDat
   const blocked = summary.unavailableLines > 0
 
   return (
-    <section aria-label={strings.cart.total} className="mt-10 flex flex-col items-start gap-3 border-t-2 border-ink pt-6 pb-2 md:items-end">
+    <section
+      aria-label={strings.cart.total}
+      className="mt-10 flex flex-col items-start gap-3 border-t border-sand pt-6 pb-2 md:items-end"
+    >
       <p className="flex items-baseline gap-3">
         <span className="text-sm text-muted">{provisional ? strings.cart.totalEstimate : strings.cart.total}</span>
         <span className="font-serif text-3xl">{formatPrice(summary.total)}</span>

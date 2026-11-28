@@ -18,18 +18,31 @@ import { strings } from '@/lib/strings'
  * that way to a screen reader.
  *
  * The row is three sections, left to right (owner request): **what it is** — the photograph,
- * and to its right the brand and the name on one line with the volume under them; **how many**
- * — the stepper, in the middle; **what it costs** — the money, and after it the control that
- * removes the row, so the row ends where it began, at its right edge.
+ * and to its right the brand and the name on one line, in one voice and both a way to get
+ * there, with the volume under them; **how many** — the stepper, in the middle; **what it
+ * costs** — the sum of this line, and after it the control that removes the row, so the row
+ * ends where it began, at its right edge.
+ *
+ * Both words of the first section are links, so both wear the accent this app colours its ways
+ * in — which is also why they are written from one string (`lineWord`): one voice, one size,
+ * and they cannot drift apart into two.
  *
  * Three sections need room for the words to stay on their line, so this arrangement starts at
  * `lg`. From the tablet width the first section takes the whole line — where there is room for
  * the brand and the name to keep it — and the other two share the line under it: quantity at
- * the left, money and the basket at the right. Below the small-screen width even that is too
- * much to set side by side — a stepper and two lines of money with their basket need 411 px
- * between them — so each gets a line of its own, right where it is. Nothing is ever moved
- * sideways to be reached by scrolling.
+ * the left, money and the basket at the right. Below the small-screen width each of the three
+ * takes a line of its own rather than being squeezed into columns the words cannot live in.
+ * Nothing is ever moved sideways to be reached by scrolling.
+ *
+ * `minmax(0, 1fr)` before `auto` is the shape of the track list, and the order is not
+ * decoration: an `auto` money column is measured before the flexible one and keeps its
+ * max-content width, which can be laid straight over the stepper at a narrow width. A test
+ * keeps the two apart.
  */
+
+/** Brand and name: one voice, one size, both a link. See the note above the component. */
+const lineWord = 'font-serif text-xl leading-snug'
+
 export function CartLineRow({ view }: { view: CartLineView }) {
   const setQuantity = useCartStore((state) => state.setQuantity)
   const remove = useCartStore((state) => state.remove)
@@ -44,29 +57,30 @@ export function CartLineRow({ view }: { view: CartLineView }) {
       }`}
     >
       {/* 1 · What it is. The photograph identifies the line, so the words about it stand next
-          to it rather than under it: who made it and what it is share one line — the brand is
-          the small uppercase voice, the name the serif one — and the volume, which is the
-          reason this line is not another one, gets the line below. */}
+          to it rather than under it: who made it and what it is share one line in one and the
+          same voice — one serif, one size (owner request) — and each of them is a way to get
+          there: the name to the perfume, the brand to the shelf of that brand in the catalogue.
+          The volume, which is the reason this line is not another one, gets the line below. */}
       <div className="flex min-w-0 gap-4 sm:col-span-2 lg:col-span-1">
         <ProductImage
           src={view.image ?? undefined}
           alt={view.name}
           ratio="square"
-          className={`w-20 shrink-0 lg:w-24 ${unavailable ? 'opacity-45' : ''}`}
+          className={`w-24 shrink-0 lg:w-28 ${unavailable ? 'opacity-45' : ''}`}
         />
 
         <div className="flex min-w-0 flex-col gap-1">
           <p className="flex flex-wrap items-baseline gap-x-2">
             {view.brand ? (
-              <span className="shrink-0 text-[11px] uppercase tracking-[0.2em]">
+              <Link
+                to={`/catalogue?brand=${encodeURIComponent(view.brand)}`}
+                className={lineWord}
+              >
                 {view.brand}
-              </span>
+              </Link>
             ) : null}
 
-            <Link
-              to={`/products/${view.productId}`}
-              className="font-serif text-lg leading-snug hover:text-accent"
-            >
+            <Link to={`/products/${view.productId}`} className={lineWord}>
               {view.name}
             </Link>
           </p>
@@ -100,27 +114,14 @@ export function CartLineRow({ view }: { view: CartLineView }) {
         />
       </div>
 
-      {/* 3 · What it costs, then the way out.
-          A label and its number share one line — «Цена за штуку 1 450.00 ₴» is one thought,
-          not a caption with a footnote under it. The basket follows the money with room
-          between: it is the end of this row and nothing else, and its name is said to a
-          screen reader even though the word is no longer printed. */}
-      <div className="flex min-w-0 items-end justify-end gap-x-5 lg:items-center lg:gap-x-7">
-        <div className="flex flex-col items-end">
-          <span className="flex flex-wrap items-baseline gap-2">
-            <span className="text-[11px] uppercase tracking-[0.14em] text-muted">
-              {strings.cart.unitPrice}
-            </span>
-            <Price value={view.price} className="text-sm" />
-          </span>
-
-          <span className="mt-1 flex flex-wrap items-baseline justify-end gap-2">
-            <span className="text-[11px] uppercase tracking-[0.14em] text-muted">
-              {strings.cart.lineTotal}
-            </span>
-            <Price value={view.price * view.quantity} className="text-lg" />
-          </span>
-        </div>
+      {/* 3 · What the line costs, then the way out.
+          One number, no words in front of it (owner request): the row has just said which
+          perfume and how many, so the money at its end is the sum of those two — «Сумма» and
+          «Цена за штуку» only repeated what the row already says. The basket follows with room
+          between: it is the end of this row and nothing else, and its name is said to a screen
+          reader even though the word is no longer printed. */}
+      <div className="flex items-center justify-end gap-x-5 lg:gap-x-7">
+        <Price value={view.price * view.quantity} className="text-lg" />
 
         <button
           type="button"

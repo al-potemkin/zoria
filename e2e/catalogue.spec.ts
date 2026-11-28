@@ -403,7 +403,7 @@ test.describe('catalogue filters', () => {
 
     // The two lines are two voices (owner request): the name in the serif the perfume is sold
     // by, the brand in Inter — the voice this app writes brands in everywhere else — same size,
-    // same weight, quieter by colour only.
+    // same weight, quieter by colour, and in capitals.
     const type = await first.evaluate((el) => {
       const read = (node: Element) => {
         const cs = getComputedStyle(node)
@@ -430,10 +430,14 @@ test.describe('catalogue filters', () => {
     expect(type.name.family).toContain('Cormorant Garamond')
     expect(type.brand.size).toBe(type.name.size)
     expect(type.brand.weight).toBe(type.name.weight)
-    expect(type.brand.transform).toBe(type.name.transform)
     expect(type.brand.tracking).toBe(type.name.tracking)
-    // …and the brand is the muted of the two, which is all that separates them now.
+    // …and the brand is the muted of the two, which is most of what separates them now.
     expect(type.brand.color).not.toBe(type.name.color)
+    // Capitals for the brand, as the owner asked. The transform draws them; the word in the
+    // DOM stays as the backend spells it, so the card is still named after the real brand.
+    expect(type.brand.transform).toBe('uppercase')
+    expect(type.name.transform).toBe('none')
+    await expect(tile(page, 2).locator('p').first().locator('span').nth(1)).toHaveText('Maison Zoria')
     expect(type.nameOnTheFirstLine).toBe(true)
 
     // The two lines are set close — 1.2 of the size, not the roomy default — while the block
@@ -545,6 +549,57 @@ test.describe('catalogue filters', () => {
 
     await chip(page, 'Nez Noir').click()
     await expect(chip(page, 'Nez Noir')).toHaveCount(0)
+  })
+
+  test('keeps the sort where it stands when the tags run over into another line', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 950 })
+    const strip = page.getByRole('group', { name: 'Активные фильтры' })
+    const sort = page.getByRole('combobox', { name: 'Сортировка' })
+
+    // One tag: the row of tools is one line high, and the sort stands at its top.
+    await page.goto('/catalogue?brand=Nez%20Noir')
+    await expect(name(page, 1)).toBeVisible()
+    expect(((await strip.boundingBox())?.height ?? 0)).toBeLessThanOrEqual(44)
+    const alone = await sort.boundingBox()
+    expect(alone).not.toBeNull()
+
+    // Nine tags: they run over into other lines — and the sort does not move. The tags grow
+    // downward from the row they were given; the dropdown stays where it was put (owner
+    // request: «если Активные фильтры занимают больше одной строки, выпадающий список не
+    // должен переезжать вниз»).
+    await page.goto(
+      `/catalogue?${new URLSearchParams(
+        [
+          'Nez Noir',
+          'Maison Zoria',
+          'Sillage',
+          'Atelier Vanille',
+          'Oud & Sel',
+          'Flaque',
+          'Le Corps',
+          'Cendre',
+          'Neuf',
+        ].map((brand) => ['brand', brand]),
+      )}`,
+    )
+    await expect(name(page, 1)).toBeVisible()
+    const wrapped = await strip.boundingBox()
+    // Two lines of tags at least — the condition the owner described.
+    expect((wrapped?.height ?? 0)).toBeGreaterThanOrEqual(70)
+
+    const after = await sort.boundingBox()
+    expect(after).not.toBeNull()
+    if (!alone || !after || !wrapped) return
+    // The point of the request: the same y as when there was a single line of tags.
+    expect(Math.abs(after.y - alone.y)).toBeLessThan(1)
+    // It has not drifted down into the taller block either: its middle still stands against
+    // the first line of tags, where the row of tools begins.
+    expect(after.y + after.height / 2).toBeLessThan(wrapped.y + 44)
+    // and it is still to the right of the tags, on the same line as their first one.
+    expect(after.x).toBeGreaterThan(wrapped.x + wrapped.width - 1)
+    expect(after.y).toBeLessThan(wrapped.y + wrapped.height)
   })
 
   test('searches the brand list without touching the other categories', async ({ page }) => {

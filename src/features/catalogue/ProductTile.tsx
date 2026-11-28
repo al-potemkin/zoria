@@ -37,7 +37,7 @@ type ProductTileProps = {
  * inactive, and offers no panel: nothing can be added.
  *
  * The caption is two lines: the name first, in the serif it is sold by, the brand under it in
- * Inter — the voice this app writes brands in (a cart line, the product page) — quieter by
+ * Inter and in upper case (owner request) — the voice this app writes brands in, quieter by
  * colour as well. The price is the line under them, set to the
  * left. «от» appears only when several volumes hide several prices and nothing has been
  * picked; when nothing can be bought, the price line gives way to
@@ -189,7 +189,8 @@ export function ProductTile({
             follows the name at once. The name owns the first line, the brand the second —
             each of them one line of its own, so the two lines are the same two lines in every
             card of a row and the price under them lands on one height. The name is the serif,
-            the brand Inter (owner request): two voices, one column, and the brand muted. */}
+            the brand Inter in upper case (owner request): two voices, one column, and the brand
+            muted. */}
         <p
           className={`mt-2 font-serif text-lg leading-[1.2] ${
             reserveCaptionLines ? 'min-h-[2.4em]' : ''
@@ -197,7 +198,7 @@ export function ProductTile({
         >
           <span className="line-clamp-1">{tile.name}</span>
           {tile.brand ? (
-            <span className="line-clamp-1 font-sans text-muted">{tile.brand}</span>
+            <span className="line-clamp-1 font-sans uppercase text-muted">{tile.brand}</span>
           ) : null}
         </p>
 
