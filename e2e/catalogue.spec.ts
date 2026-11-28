@@ -171,6 +171,18 @@ const grouped = (value: number) => value.toLocaleString('uk-UA').replace(/[\u00a
 const fromPrice = (value: number) => new RegExp(`от\\s${grouped(value)}`)
 const onePrice = (value: number) => new RegExp(grouped(value))
 
+/** Geometry of one element, with the empty case answered once. */
+const box = async (locator: ReturnType<Page['locator']>) => {
+  const found = await locator.boundingBox()
+  expect(found).not.toBeNull()
+  if (!found) throw new Error('no geometry')
+  return found
+}
+const bottom = async (locator: ReturnType<Page['locator']>) => {
+  const found = await box(locator)
+  return found.y + found.height
+}
+
 /** A removable tag above the grid: its accessible name says which filter it drops. */
 const chip = (page: Page, label: string) =>
   page.getByRole('button', { name: `Убрать фильтр: ${label}` })
@@ -593,6 +605,29 @@ test.describe('home', () => {
     )
   })
 
+  test('is a way to the perfume and nothing more', async ({ page }) => {
+    await mockGateway(page)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto('/')
+
+    const card = tile(page, 1)
+    await expect(card).toBeVisible()
+    // A hovered home card stays a card: no sizes, no cart button, and no size written on it.
+    await card.hover()
+    await page.waitForTimeout(300)
+    await expect(page.getByRole('button', { name: 'В корзину' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Объём/ })).toHaveCount(0)
+    await expect(card.getByText(/мл/)).toHaveCount(0)
+
+    // The price follows the name at once instead of waiting on a line reserved for the row.
+    const caption = await box(card.locator('p').first())
+    const price = await box(card.locator('p').last())
+    expect(price.y - (caption.y + caption.height)).toBeLessThan(10)
+
+    // And the card still is that way: the link goes to the perfume.
+    await expect(card).toHaveAttribute('href', '/products/p-1')
+  })
+
   test('still presents the brand when the gateway is down', async ({ page }) => {
     await mockGateway(page, { failWith: { status: 503 } })
     await page.goto('/')
@@ -725,6 +760,11 @@ test.describe('catalogue furniture', () => {
   })
 })
 
+/**
+ * The offer a hovered card makes (owner request): the sizes of the perfume in a list that
+ * opens downwards, the cart button one step under it, and the price of the card following
+ * the size the pointer is looking at.
+ */
 test.describe('quick add under a card', () => {
   test.beforeEach(async ({ page }) => {
     await mockGateway(page)
@@ -734,7 +774,12 @@ test.describe('quick add under a card', () => {
   })
 
   const addButton = (page: Page) => page.getByRole('button', { name: 'В корзину', exact: true })
-  const volumeMenu = (page: Page) => page.getByRole('combobox', { name: 'Объём' })
+  /** The size choice, whose own name says which size the card is set to. */
+  const sizeChoice = (page: Page) => page.getByRole('button', { name: /^Объём/ })
+  const sizeRow = (page: Page, volume: number) =>
+    page.getByRole('option', { name: new RegExp(`^${volume} `) })
+  /** The money line is the last line of the card. */
+  const priceLine = (page: Page, index: number) => tile(page, index).locator('p').last()
 
   test('writes the one size as a fact on the card that has nothing to choose', async ({
     page,
@@ -743,45 +788,132 @@ test.describe('quick add under a card', () => {
     await tile(page, 1).hover()
 
     await expect(page.getByText('50 мл')).toBeVisible()
-    await expect(volumeMenu(page)).toHaveCount(0)
+    await expect(sizeChoice(page)).toHaveCount(0)
     await expect(addButton(page)).toBeVisible()
   })
 
-  test('opens the sizes and the cart button below the card, and adds what is chosen', async ({
+  test('opens the size list downwards, and keeps the cart button close under its button', async ({
     page,
   }) => {
     // Nothing is offered while the pointer is away: a grid of cards would otherwise be a
     // grid of buttons, and the product list would not be read as a list.
     await expect(addButton(page)).toHaveCount(0)
 
-    const card = await tile(page, 2).boundingBox()
-    expect(card).not.toBeNull()
-    if (!card) return
-
+    const card = await box(tile(page, 2))
     await tile(page, 2).hover()
-    const menu = volumeMenu(page)
-    await expect(menu).toBeVisible()
-    // The panel belongs under the card, not over its neighbour.
-    const panel = await menu.boundingBox()
-    expect(panel).not.toBeNull()
-    if (!panel) return
-    expect(panel.y).toBeGreaterThan(card.y + card.height - 1)
+    const choice = sizeChoice(page)
+    await expect(choice).toBeVisible()
 
-    await menu.selectOption({ label: '100 мл' })
+    // The panel belongs under the card, not over its neighbour.
+    expect((await box(choice)).y).toBeGreaterThan(card.y + card.height - 1)
+
+    // Closed, the cart button is one small step under the size choice — the two are one
+    // decision, not two blocks of a form.
+    expect((await box(addButton(page))).y - (await bottom(choice))).toBeLessThanOrEqual(8)
+
+    await choice.click()
+    await expect(page.getByRole('listbox')).toBeVisible()
+    // Downwards: the first row starts under the button it belongs to.
+    expect((await box(sizeRow(page, 30))).y).toBeGreaterThanOrEqual((await bottom(choice)) - 1)
+  })
+
+  test('wears the price of the size being looked at and keeps the price of the one chosen', async ({
+    page,
+  }) => {
+    // p-2 is the two-size product of the set: «от» its cheapest (1 200), 1 230 for 30 мл,
+    // 1 300 for 100 мл.
+    await tile(page, 2).hover()
+    const choice = sizeChoice(page)
+    await expect(choice).toBeVisible()
+    await expect(priceLine(page, 2)).toHaveText(fromPrice(1200))
+
+    await choice.click()
+    await sizeRow(page, 100).hover()
+    await expect(priceLine(page, 2)).toHaveText(onePrice(1300))
+    await sizeRow(page, 30).hover()
+    await expect(priceLine(page, 2)).toHaveText(onePrice(1230))
+
+    // Looking is not choosing: the pointer leaves the list and the card promises again.
+    await choice.hover()
+    await expect(priceLine(page, 2)).toHaveText(fromPrice(1200))
+
+    // The list is still open, so choosing is one click away.
+    await sizeRow(page, 100).click()
+    await expect(priceLine(page, 2)).toHaveText(onePrice(1300))
+
+    // The choice holds while the panel is still in use…
+    await addButton(page).hover()
+    await expect(priceLine(page, 2)).toHaveText(onePrice(1300))
+    // …and the card goes back to the backend's price once the pointer lets go of it.
+    await page.mouse.move(4, 4)
+    await expect(priceLine(page, 2)).toHaveText(fromPrice(1200))
+  })
+
+  test('opens the same offer to the keyboard, and prices what the arrows walk over', async ({
+    page,
+  }) => {
+    // Focus rests on the card the way a pointer does: the offer appears without a click.
+    await tile(page, 2).focus()
+    const choice = sizeChoice(page)
+    await expect(choice).toBeVisible()
+    await expect(priceLine(page, 2)).toHaveText(fromPrice(1200))
+
+    await choice.focus()
+    await page.keyboard.press('ArrowDown')
+    await expect(page.getByRole('listbox')).toBeVisible()
+    // Walking down the list is the same look as a pointer over a row: the price follows.
+    await page.keyboard.press('ArrowDown')
+    await expect(priceLine(page, 2)).toHaveText(onePrice(1300))
+
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('listbox')).toHaveCount(0)
+    await expect(priceLine(page, 2)).toHaveText(onePrice(1300))
+
+    // Tab now goes to the cart button, and pressing it takes the size that was chosen.
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('link', { name: /Корзина/ }).first()).toContainText(
+      '1 товар в корзине',
+    )
+  })
+
+  test('survives the trip from the card to the list and closes when the card is left', async ({
+    page,
+  }) => {
+    await tile(page, 2).hover()
+    const choice = sizeChoice(page)
+    await expect(choice).toBeVisible()
+    const card = await box(tile(page, 2))
+    const panel = await box(choice)
+
+    // The distance between the card and its panel is crossed, not avoided: the panel does
+    // not decide that the card was left in the middle of the trip.
+    await page.mouse.move(panel.x + panel.width / 2, card.y + card.height + 4)
+    await expect(choice).toBeVisible()
+    await choice.click()
+    await sizeRow(page, 100).hover()
+    await expect(page.getByRole('listbox')).toBeVisible()
+
+    // A real way out closes it — but after the moment it gives the cursor on its way out.
+    await page.mouse.move(4, 4)
+    await page.waitForTimeout(60)
+    await expect(choice).toBeVisible()
+    await expect(choice).toBeHidden()
+  })
+
+  test('adds the size that was chosen, not the price the card was showing', async ({ page }) => {
+    await tile(page, 2).hover()
+    await sizeChoice(page).click()
+    await sizeRow(page, 100).click()
     await addButton(page).click()
 
     // The chosen SKU is what lands in the header badge — the tile price was never involved.
     await expect(page.getByRole('link', { name: /Корзина/ }).first()).toContainText(
       '1 товар в корзине',
     )
-  })
-
-  test('hides the panel when the pointer leaves the card', async ({ page }) => {
-    await tile(page, 2).hover()
-    await expect(volumeMenu(page)).toBeVisible()
-
-    await page.mouse.move(4, 4)
-    await expect(volumeMenu(page)).toBeHidden()
+    await page.goto('/cart')
+    await expect(page.getByText('Арома 2', { exact: true })).toBeVisible()
+    await expect(page.getByText('100 мл', { exact: true })).toBeVisible()
   })
 
   test('gives no panel to a card that cannot be bought', async ({ page }) => {
@@ -789,7 +921,7 @@ test.describe('quick add under a card', () => {
     await tile(page, 7).hover()
 
     await expect(addButton(page)).toHaveCount(0)
-    await expect(volumeMenu(page)).toHaveCount(0)
+    await expect(sizeChoice(page)).toHaveCount(0)
     // The card is still a way to the product page, which explains the situation.
     await expect(tile(page, 7)).toBeVisible()
   })

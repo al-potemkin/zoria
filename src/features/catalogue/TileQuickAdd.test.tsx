@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProductDetailDto } from '@/features/product-details/api'
 import { useProductDetail } from '@/features/product-details/queries'
@@ -51,13 +51,24 @@ const mockDetail = (variants: Variant[]) =>
     error: null,
   } as ReturnType<typeof useProductDetail>)
 
+const preview = vi.fn()
+const pick = vi.fn()
+
 const show = (variants: Variant[]) => {
   mockDetail(variants)
-  render(<TileQuickAdd tile={tile} />)
+  render(<TileQuickAdd tile={tile} chosen={null} onPreview={preview} onPick={pick} />)
 }
+
+/** The button that is the size choice: it says which size the card is set to. */
+const trigger = () =>
+  screen.getByRole('button', { name: new RegExp(strings.product.volumeLabel) })
+const anyTrigger = () => screen.queryByRole('button', { name: new RegExp(strings.product.volumeLabel) })
+const row = (volume: number) => screen.getByRole('option', { name: new RegExp(`^${volume} `) })
 
 beforeEach(() => {
   detail.mockReset()
+  preview.mockReset()
+  pick.mockReset()
 })
 
 describe('TileQuickAdd', () => {
@@ -65,17 +76,25 @@ describe('TileQuickAdd', () => {
     show([variant()])
 
     expect(screen.getByText('50 ' + strings.catalogue.ml)).toBeInTheDocument()
-    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(anyTrigger()).toBeNull()
     // The button is what the panel exists for, and it is already the right size.
     expect(screen.getByRole('button', { name: new RegExp(strings.product.add) })).toBeEnabled()
   })
 
-  it('offers a menu when there is a real choice to make', () => {
+  it('offers a menu that opens downwards when there is a real choice to make', () => {
     show([variant(), variant({ sku: 'p1-100', volumeMl: 100, price: 5400 })])
 
-    const menu = screen.getByRole('combobox', { name: new RegExp(strings.product.volumeLabel) })
-    expect(menu).toHaveValue('p1-50')
+    // Closed at rest: a row of hovered cards must not become a row of open lists.
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(trigger()).toHaveAccessibleName(`${strings.product.volumeLabel}: 50 мл`)
+
+    fireEvent.click(trigger())
+
+    const list = screen.getByRole('listbox', { name: strings.product.volumeLabel })
+    expect(list).toBeInTheDocument()
     expect(screen.getAllByRole('option')).toHaveLength(2)
+    expect(trigger()).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('marks a sold-out size in the menu and opens on one that can be ordered', () => {
@@ -84,19 +103,58 @@ describe('TileQuickAdd', () => {
       variant({ sku: 'p1-100', volumeMl: 100, price: 5400 }),
       variant({ sku: 'p1-30', volumeMl: 30, price: 2100 }),
     ])
+    fireEvent.click(trigger())
 
-    const soldOut = screen.getByRole('option', { name: /^50 / })
-    expect(soldOut).toBeDisabled()
+    const soldOut = row(50)
+    expect(soldOut).toHaveAttribute('aria-disabled', 'true')
     expect(soldOut.textContent).toContain(strings.catalogue.outOfStockOption)
     // The menu opens on the first size that can actually be ordered.
-    expect(screen.getByRole('combobox')).toHaveValue('p1-100')
+    expect(trigger()).toHaveAccessibleName(`${strings.product.volumeLabel}: 100 мл`)
+  })
+
+  it('shows the price of the size the pointer is on, and lets go when it leaves', () => {
+    show([variant(), variant({ sku: 'p1-100', volumeMl: 100, price: 5400 })])
+    fireEvent.click(trigger())
+
+    fireEvent.pointerEnter(row(100))
+    expect(preview).toHaveBeenCalledWith(
+      expect.objectContaining({ sku: 'p1-100', price: 5400 }),
+    )
+
+    // The pointer moves off the list: the card goes back to the price it had.
+    fireEvent.pointerLeave(screen.getByRole('listbox'))
+    expect(preview).toHaveBeenLastCalledWith(null)
+  })
+
+  it('hands over the size that was chosen and closes the list under the cursor', () => {
+    show([variant(), variant({ sku: 'p1-100', volumeMl: 100, price: 5400 })])
+    fireEvent.click(trigger())
+    fireEvent.click(row(100))
+
+    // The card decides what a choice means (its own price, its own cart line); the panel
+    // reports it and gets out of the way.
+    expect(pick).toHaveBeenCalledWith(expect.objectContaining({ sku: 'p1-100', price: 5400 }))
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  it('refuses a size that cannot be ordered', () => {
+    show([
+      variant({ inStock: false }),
+      variant({ sku: 'p1-100', volumeMl: 100, price: 5400 }),
+      variant({ sku: 'p1-30', volumeMl: 30, price: 2100 }),
+    ])
+    fireEvent.click(trigger())
+    fireEvent.click(row(50))
+
+    expect(pick).not.toHaveBeenCalled()
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
   })
 
   it('writes the last size that can be ordered instead of a one-choice menu', () => {
     show([variant({ inStock: false }), variant({ sku: 'p1-100', volumeMl: 100, price: 5400 })])
 
     // One size left to choose from is not a choice: it is a fact about the card.
-    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(anyTrigger()).toBeNull()
     expect(screen.getByText('100 ' + strings.catalogue.ml)).toBeInTheDocument()
   })
 
@@ -104,8 +162,8 @@ describe('TileQuickAdd', () => {
     show([variant({ inStock: false })])
 
     expect(screen.getByText(strings.catalogue.inStockPlate)).toBeInTheDocument()
-    expect(screen.queryByRole('combobox')).toBeNull()
-    expect(screen.queryByRole('button')).toBeNull()
+    expect(anyTrigger()).toBeNull()
+    expect(screen.queryByRole('button', { name: new RegExp(strings.product.add) })).toBeNull()
   })
 
   it('points at the card below when the product cannot be read', () => {
@@ -115,9 +173,9 @@ describe('TileQuickAdd', () => {
       isError: true,
       error: new Error('offline'),
     } as ReturnType<typeof useProductDetail>)
-    render(<TileQuickAdd tile={tile} />)
+    render(<TileQuickAdd tile={tile} chosen={null} onPreview={preview} onPick={pick} />)
 
     expect(screen.getByText(strings.catalogue.quickAddFailed)).toBeInTheDocument()
-    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('button', { name: new RegExp(strings.product.add) })).toBeNull()
   })
 })

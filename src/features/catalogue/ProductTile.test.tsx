@@ -49,10 +49,10 @@ const mockDetail = (state: { data?: ProductDetailDto; isPending?: boolean; error
     error: state.error ?? null,
   } as ReturnType<typeof useProductDetail>)
 
-const renderTile = (value: CatalogueTile) =>
+const renderTile = (value: CatalogueTile, props: { quickAdd?: boolean; reserveCaptionLines?: boolean } = {}) =>
   render(
     <MemoryRouter>
-      <ProductTile tile={value} />
+      <ProductTile tile={value} {...props} />
     </MemoryRouter>,
   )
 
@@ -62,6 +62,13 @@ const restOnCard = () => {
   fireEvent.pointerEnter(card)
   return card
 }
+
+/** The size choice of the panel, addressed by the size it is set to. */
+const findSizeChoice = () =>
+  screen.findByRole('button', { name: new RegExp(`^${strings.product.volumeLabel}`) })
+
+const anySizeChoice = () =>
+  screen.queryByRole('button', { name: new RegExp(`^${strings.product.volumeLabel}`) })
 
 beforeEach(() => {
   detail.mockReset()
@@ -117,7 +124,8 @@ describe('ProductTile — quick add under the card', () => {
     renderTile(tile)
 
     expect(detail).not.toHaveBeenCalled()
-    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(anySizeChoice()).toBeNull()
     expect(screen.queryByRole('button', { name: new RegExp(strings.product.add) })).toBeNull()
   })
 
@@ -125,7 +133,7 @@ describe('ProductTile — quick add under the card', () => {
     renderTile(tile)
     restOnCard()
 
-    expect(await screen.findByRole('combobox', { name: new RegExp(strings.product.volumeLabel) })).toBeInTheDocument()
+    expect(await findSizeChoice()).toBeInTheDocument()
     expect(detail).toHaveBeenCalledWith('p-1')
     expect(screen.getByRole('button', { name: new RegExp(strings.product.add) })).toBeInTheDocument()
   })
@@ -134,13 +142,58 @@ describe('ProductTile — quick add under the card', () => {
     renderTile(tile)
     restOnCard()
 
-    const menu = await screen.findByRole('combobox', { name: new RegExp(strings.product.volumeLabel) })
-    fireEvent.change(menu, { target: { value: 'p1-50' } })
+    fireEvent.click(await screen.findByRole('button', { name: /^Объём/ }))
+    fireEvent.click(screen.getByRole('option', { name: /^50 / }))
     fireEvent.click(screen.getByRole('button', { name: new RegExp(strings.product.add) }))
 
     expect(useCartStore.getState().lines).toEqual([
       expect.objectContaining({ sku: 'p1-50', volumeMl: 50, price: 4500, quantity: 1 }),
     ])
+  })
+
+  it('wears the price of the size the menu is looking at', async () => {
+    renderTile(tile)
+    restOnCard()
+    fireEvent.click(await screen.findByRole('button', { name: /^Объём/ }))
+
+    // The card alone promises «от» the cheapest size; a size being looked at has one price.
+    fireEvent.pointerEnter(screen.getByRole('option', { name: /^50 / }))
+    expect(screen.getByText(textIs(formatPrice(4500)))).toBeInTheDocument()
+    expect(screen.queryByText(textIs(`${strings.catalogue.fromPrice} ${formatPrice(3200)}`))).toBeNull()
+
+    // Letting go of the list gives the promise back.
+    fireEvent.pointerLeave(screen.getByRole('listbox'))
+    expect(
+      await screen.findByText(textIs(`${strings.catalogue.fromPrice} ${formatPrice(3200)}`)),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps the price of the size that was chosen', async () => {
+    renderTile(tile)
+    const card = restOnCard()
+    fireEvent.click(await screen.findByRole('button', { name: /^Объём/ }))
+    fireEvent.click(screen.getByRole('option', { name: /^50 / }))
+
+    expect(screen.getByText(textIs(formatPrice(4500)))).toBeInTheDocument()
+
+    // The choice belonged to this visit of the card: leaving it returns the card to the
+    // price the backend reports for the product as a whole.
+    fireEvent.pointerLeave(card)
+    expect(
+      await screen.findByText(textIs(`${strings.catalogue.fromPrice} ${formatPrice(3200)}`)),
+    ).toBeInTheDocument()
+  })
+
+  it('is only a way to the product where the card is asked to be', async () => {
+    renderTile(tile, { quickAdd: false })
+    const card = screen.getByRole('link').parentElement as HTMLElement
+    fireEvent.pointerEnter(card)
+
+    await new Promise((resolve) => window.setTimeout(resolve, 220))
+
+    expect(detail).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: new RegExp(strings.product.add) })).toBeNull()
+    expect(anySizeChoice()).toBeNull()
   })
 
   it('writes nothing of the panel for a product that cannot be bought', async () => {

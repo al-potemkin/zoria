@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -84,6 +84,35 @@ describe('HomePage', () => {
         query: expect.objectContaining({ page: 0, size: 4, inStock: true }),
       }),
     )
+  })
+
+  it('offers a home card nothing but the way to the perfume', async () => {
+    renderHome()
+    await waitFor(() => expect(screen.getByText('Aroma 0')).toBeInTheDocument())
+
+    const card = screen.getByRole('link', { name: 'Maison Zoria Aroma 0' })
+      .parentElement as HTMLElement
+    fireEvent.pointerEnter(card)
+
+    // No sizes, no cart button, and therefore no reading of the product behind the card:
+    // the first screen is for looking, buying starts in the catalogue.
+    expect(
+      screen.queryByRole('button', { name: new RegExp(strings.product.volumeLabel) }),
+    ).toBeNull()
+    expect(screen.queryByRole('button', { name: new RegExp(strings.product.add) })).toBeNull()
+    expect(
+      api.mock.calls.filter(([path]) => String(path).startsWith('/api/products/')),
+    ).toHaveLength(0)
+    expect(card.querySelector('a')).toHaveAttribute('href', '/products/p-0')
+  })
+
+  it('puts a home price under the name instead of on a reserved line', async () => {
+    renderHome()
+    await waitFor(() => expect(screen.getByText('Aroma 0')).toBeInTheDocument())
+
+    // The grid of the catalogue reserves two caption lines so the prices of a row share a
+    // line; here nothing has to be aligned, so the caption takes the two lines it is given.
+    expect(screen.getByText('Aroma 0').closest('p')?.className).not.toContain('min-h-')
   })
 
   it('says so when the catalogue has nothing yet', async () => {

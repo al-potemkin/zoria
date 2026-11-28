@@ -1,9 +1,8 @@
-import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { strings } from '@/lib/strings'
 import { useProductDetail } from '@/features/product-details/queries'
 import { AddToCartButton } from '@/features/product-details/AddToCartButton'
+import { VolumeMenu } from '@/features/catalogue/VolumeMenu'
 import {
   canAdd,
   resolveVariant,
@@ -11,6 +10,20 @@ import {
   volumeLabel,
 } from '@/features/product-details/mappers'
 import type { CatalogueTile } from '@/features/catalogue/mappers'
+import type { ProductVariantView } from '@/features/product-details/mappers'
+
+type TileQuickAddProps = {
+  tile: CatalogueTile
+  /** The size the pointer is on in the list, or `null` — the card wears that price. */
+  onPreview: (variant: ProductVariantView | null) => void
+  /**
+   * The size the customer chose during this visit of the card, `null` before that. The card
+   * owns it and forgets it when the pointer lets go: the offer of a card belongs to the
+   * moment the customer is looking at it, not to the whole session.
+   */
+  chosen: ProductVariantView | null
+  onPick: (variant: ProductVariantView) => void
+}
 
 /**
  * Quick add (owner request): resting the pointer on a tile — or focusing it with the
@@ -25,14 +38,17 @@ import type { CatalogueTile } from '@/features/catalogue/mappers'
  * mounted and simply hides, so moving across the row does not re-ask.
  *
  * One available volume means nothing to choose: the size is written as text instead of a menu.
+ *
+ * The price the card wears is not decided here — the panel only says which size is being
+ * looked at (`onPreview`) and which one the customer chose, so the card can answer with
+ * «от …» while nothing is picked and with one real price once something is.
  */
-export function TileQuickAdd({ tile }: { tile: CatalogueTile }) {
-  const [pickedSku, setPickedSku] = useState<string | null>(null)
+export function TileQuickAdd({ tile, onPreview, chosen, onPick }: TileQuickAddProps) {
   const detail = useProductDetail(tile.id)
 
   if (detail.isPending) {
     return (
-      <div className="flex flex-col gap-2" aria-busy="true">
+      <div className="flex flex-col gap-1" aria-busy="true">
         <Skeleton className="h-11 w-full" />
         <Skeleton className="h-11 w-full" />
       </div>
@@ -53,47 +69,27 @@ export function TileQuickAdd({ tile }: { tile: CatalogueTile }) {
     return <p className="text-sm text-muted">{strings.catalogue.inStockPlate}</p>
   }
 
-  const chosen = resolveVariant(variants, pickedSku)
-  const variant = canAdd(chosen) ? chosen : buyable[0]
+  const offered = resolveVariant(variants, chosen?.sku ?? null)
+  const variant = canAdd(offered) ? offered : buyable[0]
 
   return (
     // The group's name is the product: inside a grid, «В корзину» has to be answered by
-    // «of which perfume», and the panel is where that answer lives.
+    // «of which perfume», and the panel is where that answer lives. The size list and the
+    // button are one decision, so they sit one step under the other, nothing more.
     <div
       role="group"
       aria-label={`${tile.brand} ${tile.name}`.trim()}
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-1"
     >
       {buyable.length === 1 ? (
         <p className="min-h-11 text-sm leading-[2.75rem]">{volumeLabel(variant.volumeMl)}</p>
       ) : (
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[11px] uppercase tracking-[0.2em] text-muted">
-            {strings.product.volumeLabel}
-          </span>
-
-          <span className="relative block">
-            <select
-              // `.sort-control` is the app's one drawn select: the same tokens, the same list.
-              className="sort-control min-h-11 w-full cursor-pointer border border-sand bg-ivory px-3 pr-9 text-sm text-ink"
-              value={variant?.sku ?? buyable[0].sku}
-              onChange={(event) => setPickedSku(event.target.value)}
-            >
-              {variants.map((option) => (
-                <option key={option.sku} value={option.sku} disabled={!canAdd(option)}>
-                  {volumeLabel(option.volumeMl)}
-                  {canAdd(option) ? '' : ` (${strings.catalogue.outOfStockOption})`}
-                </option>
-              ))}
-            </select>
-
-            <ChevronDown
-              size={14}
-              aria-hidden="true"
-              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted"
-            />
-          </span>
-        </label>
+        <VolumeMenu
+          variants={variants}
+          value={variant}
+          onChange={onPick}
+          onPreview={onPreview}
+        />
       )}
 
       <AddToCartButton product={product} variant={variant} className="gap-1" />

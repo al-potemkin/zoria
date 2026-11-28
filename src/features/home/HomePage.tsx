@@ -73,7 +73,11 @@ export function HomePage() {
             {tiles.length === 0 ? (
               <p className="col-span-full text-sm text-muted">{strings.home.noProducts}</p>
             ) : (
-              tiles.map((tile) => <ProductTile key={tile.id} tile={tile} />)
+              /* Here a card is only a way to the perfume: no sizes, no cart button, and the
+                 price sits right under the name rather than on a reserved line. */
+              tiles.map((tile) => (
+                <ProductTile key={tile.id} tile={tile} quickAdd={false} reserveCaptionLines={false} />
+              ))
             )}
           </div>
         )}

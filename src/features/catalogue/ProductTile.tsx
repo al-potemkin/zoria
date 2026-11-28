@@ -1,10 +1,33 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ProductImage } from '@/components/ui/ProductImage'
 import { Price } from '@/components/ui/Price'
 import { TileQuickAdd } from '@/features/catalogue/TileQuickAdd'
 import { strings } from '@/lib/strings'
 import type { CatalogueTile } from '@/features/catalogue/mappers'
+import type { ProductVariantView } from '@/features/product-details/mappers'
+
+/**
+ * How long the panel survives an excursion. The cursor crosses a hair of empty space on its
+ * way from the card to the panel, and a panel that vanishes the moment it does is a panel
+ * nobody can use with a mouse.
+ */
+const leaveGraceMs = 160
+
+type ProductTileProps = {
+  tile: CatalogueTile
+  /**
+   * The hover offer — sizes and «В корзину». It is on where buying from the grid makes sense
+   * (the catalogue) and off where the card is only a way to the product (the home page).
+   */
+  quickAdd?: boolean
+  /**
+   * A row of the grid reserves two caption lines so that the prices of that row land on one
+   * line even when a name is short. A page that shows a few cards does not need the row and
+   * keeps the price directly under the name instead.
+   */
+  reserveCaptionLines?: boolean
+}
 
 /**
  * One product in the grid. The whole card is one link (requirements §1) — the quick-add
@@ -14,38 +37,83 @@ import type { CatalogueTile } from '@/features/catalogue/mappers'
  * inactive, and offers no panel: nothing can be added.
  *
  * The caption is one two-line block reading «Brand Name». The price is the last line, set to
- * the left directly under the name. Two lines are reserved for the caption, so the money of
- * every tile in a row still lands on one line even when a name is short — the alignment comes
- * from the reservation, not from a gap inflated to push the price down. «от» appears only when
- * several volumes hide several prices; when nothing can be bought, the availability sentence
+ * the left directly under the name. «от» appears only when several volumes hide several
+ * prices and nothing has been picked; when nothing can be bought, the availability sentence
  * takes the price's place — stated once, not twice.
+ *
+ * The price is the price of the card as a whole until the panel is asked for a size: hovering
+ * a size in the list wears that size's price, choosing one keeps it, and with nothing
+ * chosen — or once the pointer has let go of the card — the card returns to what the backend
+ * reports for it.
  */
-export function ProductTile({ tile }: { tile: CatalogueTile }) {
+export function ProductTile({
+  tile,
+  quickAdd = true,
+  reserveCaptionLines = true,
+}: ProductTileProps) {
   /** Resting pointer or keyboard focus on the card. */
   const [resting, setResting] = useState(false)
   /** Once a card has been rested on, its panel stays mounted and only hides. */
   const [seen, setSeen] = useState(false)
+  /** Size whose price the card is wearing because the pointer is on it. */
+  const [preview, setPreview] = useState<ProductVariantView | null>(null)
+  /** Size the customer chose; its price stays while the card is being used. */
+  const [chosen, setChosen] = useState<ProductVariantView | null>(null)
+  const grace = useRef<number | null>(null)
 
   const inactive = !tile.inStock
   const open = resting && !inactive
 
+  useEffect(
+    () => () => {
+      if (grace.current !== null) window.clearTimeout(grace.current)
+    },
+    [],
+  )
+
   const show = () => {
+    if (grace.current !== null) {
+      window.clearTimeout(grace.current)
+      grace.current = null
+    }
     setResting(true)
     setSeen(true)
   }
-  const hide = () => setResting(false)
+
+  /** The pointer may only be passing through the gap on its way to the panel. */
+  const hide = () => {
+    if (grace.current !== null) return
+    grace.current = window.setTimeout(() => {
+      grace.current = null
+      setResting(false)
+      setPreview(null)
+      setChosen(null)
+    }, leaveGraceMs)
+  }
+
+  const dismiss = () => {
+    if (grace.current !== null) {
+      window.clearTimeout(grace.current)
+      grace.current = null
+    }
+    setResting(false)
+    setPreview(null)
+    setChosen(null)
+  }
 
   const alt = strings.catalogue.imageAlt
     .replace('{name}', tile.name)
     .replace('{brand}', tile.brand)
 
+  const pinned = preview ?? chosen
   const manyVolumes = tile.volumes.length > 1
+  const value = pinned ? pinned.price : tile.fromPrice
   const money = inactive ? (
     strings.catalogue.inStockPlate
-  ) : tile.fromPrice === undefined ? null : (
+  ) : value === undefined ? null : (
     <Price
-      value={tile.fromPrice}
-      prefix={manyVolumes ? strings.catalogue.fromPrice : undefined}
+      value={value}
+      prefix={!pinned && manyVolumes ? strings.catalogue.fromPrice : undefined}
       className="text-accent"
     />
   )
@@ -53,13 +121,13 @@ export function ProductTile({ tile }: { tile: CatalogueTile }) {
   return (
     <div
       className="group relative flex"
-      onPointerEnter={show}
-      onPointerLeave={hide}
-      onFocus={show}
-      onBlur={hide}
+      onPointerEnter={quickAdd ? show : undefined}
+      onPointerLeave={quickAdd ? hide : undefined}
+      onFocus={quickAdd ? show : undefined}
+      onBlur={quickAdd ? hide : undefined}
       onKeyDown={(event) => {
         // A menu opened by keyboard needs the same way out every other menu has.
-        if (event.key === 'Escape') setResting(false)
+        if (quickAdd && event.key === 'Escape') dismiss()
       }}
     >
       <Link
@@ -74,12 +142,15 @@ export function ProductTile({ tile }: { tile: CatalogueTile }) {
           className={`transition-opacity ${inactive ? 'opacity-45' : 'group-hover:opacity-90'}`}
         />
 
-        {/* Two lines are what the caption is allowed to take; a longer name is clamped so one
-            tile cannot stretch a row, and the two lines stay reserved so a short name does not
-            lift its price out of the row's line. The brand and the name are one and the same
-            serif and size — the brand is quieter by colour only — and the lines sit close
-            enough to read as a single caption. */}
-        <p className="mt-2 line-clamp-2 min-h-[2.4em] font-serif text-lg leading-[1.2]">
+        {/* What the caption may take: in a grid, two reserved lines, so a short name does not
+            lift its price out of the row's line. Where no row has to be aligned, the price
+            follows the name at once. Either way the brand and the name are one and the same
+            serif and size — the brand is quieter by colour only. */}
+        <p
+          className={`mt-2 line-clamp-2 font-serif text-lg leading-[1.2] ${
+            reserveCaptionLines ? 'min-h-[2.4em]' : ''
+          }`}
+        >
           {tile.brand ? (
             /* The margin is the typographic gap; the space is for anyone selecting the text —
                the caption must read «brand name», not «brandname». */
@@ -88,20 +159,31 @@ export function ProductTile({ tile }: { tile: CatalogueTile }) {
           <span>{tile.name}</span>
         </p>
 
-        {/* A tile shows the price of the cheapest volume the backend reports for it, with «от»
-            in front when the perfume has several volumes and therefore several prices. A tile
-            with one volume shows the price alone — «от» would promise a range that is not
-            there. Nothing is recomputed here. */}
-        {money ? <p className="flex items-baseline gap-2 pt-1 text-sm text-muted">{money}</p> : null}
+        {/* A resting tile shows the price of the cheapest volume the backend reports for it,
+            with «от» in front when the perfume has several volumes and therefore several
+            prices. A hovered or chosen size replaces that with one real price. Nothing is
+            computed here: every number comes from the server. */}
+        {money ? (
+          <p className="flex items-baseline gap-2 pt-1 text-sm text-muted">{money}</p>
+        ) : null}
       </Link>
 
-      {seen && !inactive ? (
+      {seen && !inactive && quickAdd ? (
+        // `pt-2` is the distance to the card, but inside the panel's own box: the cursor can
+        // travel it without the panel deciding the card was left.
         <div
-          className={`absolute inset-x-0 top-full z-30 mt-2 border border-sand bg-ivory p-3 shadow-soft transition-opacity duration-200 motion-reduce:transition-none pointer-coarse:hidden ${
+          className={`absolute inset-x-0 top-full z-30 pt-2 transition-opacity duration-200 motion-reduce:transition-none pointer-coarse:hidden ${
             open ? 'visible opacity-100' : 'invisible opacity-0'
           }`}
         >
-          <TileQuickAdd tile={tile} />
+          <div className="border border-sand bg-ivory p-3 shadow-soft">
+            <TileQuickAdd
+              tile={tile}
+              onPreview={setPreview}
+              chosen={chosen}
+              onPick={setChosen}
+            />
+          </div>
         </div>
       ) : null}
     </div>
