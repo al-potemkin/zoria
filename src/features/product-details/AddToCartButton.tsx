@@ -17,8 +17,9 @@ type AddToCartButtonProps = {
   /** The resolved variant; `null` when the product has none, which cannot be added. */
   variant: ProductVariantView | null
   /**
-   * The block the button belongs to. On the product page it is the wide control under the
-   * volume list; in a catalogue hover panel it fills that panel.
+   * The block the button belongs to, including its distance to whatever sits above it. On
+   * the product page that is the measure under the volume list; in a catalogue hover panel
+   * nothing is passed and the button simply fills the panel.
    */
   className?: string
 }
@@ -35,7 +36,7 @@ type AddToCartButtonProps = {
 export function AddToCartButton({
   product,
   variant,
-  className = 'lg:ml-auto lg:w-72',
+  className = '',
 }: AddToCartButtonProps) {
   const [notice, setNotice] = useState<'idle' | 'added' | 'limit'>('idle')
 
@@ -58,8 +59,10 @@ export function AddToCartButton({
 
   return (
     // The wrapper owns the width, the button fills it: on the product page that is the whole
-    // measure under the volume list, in a hover panel the whole panel.
-    <div className={`flex w-full flex-col items-start gap-2 ${className}`}>
+    // measure under the volume list, in a hover panel the whole panel. There is no gap on
+    // purpose (owner request): the button is the last line of a hover panel, so the note
+    // below it pays for its own space only when it has something to say.
+    <div className={`flex w-full flex-col items-start ${className}`}>
       <Button
         variant="primary"
         onClick={addToCart}
@@ -70,11 +73,17 @@ export function AddToCartButton({
         {notice === 'added' ? strings.product.added : strings.product.add}
       </Button>
 
-      {/* One live region for both results; it reserves its height so nothing jumps. */}
+      {/* One live region for both results. It stays mounted so a refusal is announced, but a
+          silent region is hidden instead of reserving a line: empty, it costs the panel no
+          height under the button. */}
       <p
         role="status"
         aria-live="polite"
-        className={`min-h-5 text-sm ${notice === 'limit' ? 'text-danger' : 'text-muted'}`}
+        className={
+          notice === 'limit'
+            ? 'mt-2 text-sm text-danger'
+            : 'sr-only text-sm text-muted'
+        }
       >
         {notice === 'limit' ? strings.cart.lineLimitReached : ''}
       </p>

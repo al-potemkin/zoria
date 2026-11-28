@@ -37,7 +37,8 @@ type TileQuickAddProps = {
  * a grid of 20 tiles must not fire 20 requests at rest. After the first hover the panel stays
  * mounted and simply hides, so moving across the row does not re-ask.
  *
- * One available volume means nothing to choose: the size is written as text instead of a menu.
+ * One available volume means nothing to choose: the size is written as text in the space the
+ * menu would take, instead of a menu.
  *
  * The price the card wears is not decided here — the panel only says which size is being
  * looked at (`onPreview`) and which one the customer chose, so the card can answer with
@@ -82,7 +83,11 @@ export function TileQuickAdd({ tile, onPreview, chosen, onPick }: TileQuickAddPr
       className="flex flex-col gap-1"
     >
       {buyable.length === 1 ? (
-        <p className="min-h-11 text-sm leading-[2.75rem]">{volumeLabel(variant.volumeMl)}</p>
+        // The size a menu would have occupied, filled and read from its middle: it is a fact
+        // about the card, not a control, so it gets the space without the affordance.
+        <p className="flex min-h-11 w-full items-center justify-center text-sm">
+          {volumeLabel(variant.volumeMl)}
+        </p>
       ) : (
         <VolumeMenu
           variants={buyable}
@@ -92,7 +97,7 @@ export function TileQuickAdd({ tile, onPreview, chosen, onPick }: TileQuickAddPr
         />
       )}
 
-      <AddToCartButton product={product} variant={variant} className="gap-1" />
+      <AddToCartButton product={product} variant={variant} />
     </div>
   )
 }
