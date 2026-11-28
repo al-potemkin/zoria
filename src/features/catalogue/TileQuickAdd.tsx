@@ -83,9 +83,11 @@ export function TileQuickAdd({ tile, onPreview, chosen, onPick }: TileQuickAddPr
       className="flex flex-col gap-1"
     >
       {buyable.length === 1 ? (
-        // The size a menu would have occupied, filled and read from its middle: it is a fact
-        // about the card, not a control, so it gets the space without the affordance.
-        <p className="flex min-h-11 w-full items-center justify-center text-sm">
+        // The size a menu would have occupied, written into a box of the same measure as the
+        // button under it — 44 px, the full width, the same corner — and read from its middle.
+        // The frame is ink because it is the only outline the panel draws for a fact; it is
+        // still not a control, because there is nothing behind it to choose.
+        <p className="flex min-h-11 w-full items-center justify-center rounded-sm border border-ink text-sm">
           {volumeLabel(variant.volumeMl)}
         </p>
       ) : (

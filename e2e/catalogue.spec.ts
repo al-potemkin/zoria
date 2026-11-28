@@ -394,8 +394,9 @@ test.describe('catalogue filters', () => {
     // «Под названием», not «внизу карточки»: the gap is a line of breathing, not a column.
     expect(moneyBox.y - (captionBox.y + captionBox.height)).toBeLessThan(14)
 
-    // Two lines are allotted to the caption, so the line under it starts at the same height
-    // in every tile of a row however long the name turns out to be.
+    // Two lines are allotted to the caption — the name first, the brand under it (owner
+    // request) — so the line under them starts at the same height in every tile of a row
+    // however long the name turns out to be.
     const first = tile(page, 1).locator('p').first()
     await expect(first).toContainText('Nez Noir')
     await expect(first).toContainText('Арома 1')
@@ -412,10 +413,17 @@ test.describe('catalogue filters', () => {
           cs.letterSpacing,
         ].join('|')
       }
-      const [brand, productName] = [...el.querySelectorAll('span')]
-      return { brand: read(brand), name: read(productName), lineHeight: getComputedStyle(el).lineHeight }
+      const [productName, brand] = [...el.querySelectorAll('span')]
+      return {
+        name: read(productName),
+        brand: read(brand),
+        lineHeight: getComputedStyle(el).lineHeight,
+        nameOnTheFirstLine:
+          productName.getBoundingClientRect().bottom <= brand.getBoundingClientRect().top,
+      }
     })
-    expect(type.brand).toBe(type.name)
+    expect(type.name).toBe(type.brand)
+    expect(type.nameOnTheFirstLine).toBe(true)
 
     // The two lines are set close — 1.2 of the size, not the roomy default — while the block
     // still reserves both of them.
@@ -806,9 +814,38 @@ test.describe('quick add under a card', () => {
     // p-1 comes in 50 мл only, so the panel states the size instead of opening a menu.
     await tile(page, 1).hover()
 
-    await expect(page.getByText('50 мл')).toBeVisible()
+    const size = page.getByText('50 мл', { exact: true })
+    await expect(size).toBeVisible()
     await expect(sizeChoice(page)).toHaveCount(0)
     await expect(addButton(page)).toBeVisible()
+
+    // The size wears the measure of the button under it (owner request): one height, one
+    // width, one corner — and the panel's ink outline, which is the only frame it draws for a
+    // fact. Centred on both axes, because it is the card's size, not a label in a list.
+    const sizeBox = await box(size)
+    const buttonBox = await box(addButton(page))
+    expect(Math.abs(sizeBox.height - buttonBox.height)).toBeLessThan(2)
+    expect(Math.abs(sizeBox.width - buttonBox.width)).toBeLessThan(2)
+    const drawn = await size.evaluate((el) => {
+      const cs = getComputedStyle(el)
+      return {
+        borderTopWidth: cs.borderTopWidth,
+        borderTopColor: cs.borderTopColor,
+        display: cs.display,
+        justify: cs.justifyContent,
+        align: cs.alignItems,
+        radius: cs.borderTopLeftRadius,
+      }
+    })
+    expect(drawn).toEqual({
+      borderTopWidth: '1px',
+      // var(--color-ink) — the darkest token this app owns.
+      borderTopColor: 'rgb(43, 38, 34)',
+      display: 'flex',
+      justify: 'center',
+      align: 'center',
+      radius: '3px',
+    })
   })
 
   test('opens the size list downwards, and keeps the cart button close under its button', async ({

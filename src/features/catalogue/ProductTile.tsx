@@ -36,9 +36,10 @@ type ProductTileProps = {
  * `inStock=false` keeps the tile linked (the product page stays reachable) but looks
  * inactive, and offers no panel: nothing can be added.
  *
- * The caption is one two-line block reading «Brand Name». The price is the last line, set to
- * the left directly under the name. «от» appears only when several volumes hide several
- * prices and nothing has been picked; when nothing can be bought, the price line gives way to
+ * The caption is two lines: the name first, the brand under it, both in one serif and one
+ * size — the brand is quieter by colour only. The price is the line under them, set to the
+ * left. «от» appears only when several volumes hide several prices and nothing has been
+ * picked; when nothing can be bought, the price line gives way to
  * the plate on the photograph — the availability of a perfume is said **once**, and the
  * photograph is where the eye already is.
  *
@@ -163,19 +164,18 @@ export function ProductTile({
 
         {/* What the caption may take: in a grid, two reserved lines, so a short name does not
             lift its price out of the row's line. Where no row has to be aligned, the price
-            follows the name at once. Either way the brand and the name are one and the same
-            serif and size — the brand is quieter by colour only. */}
+            follows the name at once. The name owns the first line, the brand the second —
+            each of them one line of its own, so the two lines are the same two lines in every
+            card of a row and the price under them lands on one height. Either way the brand
+            and the name are one and the same serif and size: the brand is quieter by colour
+            only. */}
         <p
-          className={`mt-2 line-clamp-2 font-serif text-lg leading-[1.2] ${
+          className={`mt-2 font-serif text-lg leading-[1.2] ${
             reserveCaptionLines ? 'min-h-[2.4em]' : ''
           }`}
         >
-          {tile.brand ? (
-            /* The margin is the typographic gap; the space is for anyone selecting the text —
-               the caption must read «brand name», not «brandname». */
-            <span className="mr-1.5 text-muted">{tile.brand}</span>
-          ) : null}{' '}
-          <span>{tile.name}</span>
+          <span className="line-clamp-1">{tile.name}</span>
+          {tile.brand ? <span className="line-clamp-1 text-muted">{tile.brand}</span> : null}
         </p>
 
         {/* A resting tile shows the price of the cheapest volume the backend reports for it,

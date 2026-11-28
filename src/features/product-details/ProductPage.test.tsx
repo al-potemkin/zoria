@@ -198,7 +198,7 @@ describe('ProductPage', () => {
     expect(screen.queryByText(amount(3400))).toBeNull()
   })
 
-  it('keeps the SKU above the button when something is in stock, without a notice', async () => {
+  it('writes the SKU under the button once the decision is made, without a notice', async () => {
     mockQuery({ data: product() })
     renderPage()
 
@@ -207,8 +207,10 @@ describe('ProductPage', () => {
 
     expect(line?.textContent).toBe(`${strings.product.skuLabel}: p1-50`)
     expect(line?.textContent).not.toContain(strings.catalogue.inStockPlate)
-    // The SKU line is the last thing before the button: read it, then press.
-    expect(line?.nextElementSibling?.contains(addButton())).toBe(true)
+    // The code is the receipt, not the warning: press first, then read what was pressed
+    // (owner request). Nothing of the offer is hidden under it.
+    expect(line?.previousElementSibling?.contains(addButton())).toBe(true)
+    expect(line?.nextElementSibling).toBeNull()
   })
 
   it('writes the description into the block with gender and profile', async () => {

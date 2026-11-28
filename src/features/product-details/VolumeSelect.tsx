@@ -34,7 +34,9 @@ export function VolumeSelect({ variants, selectedSku, onSelect }: VolumeSelectPr
       <span className="relative block">
         <select
           // `.sort-control` is the app's one drawn select: the same tokens, the same list.
-          className="sort-control min-h-11 w-full cursor-pointer border border-sand bg-ivory px-3 pr-9 text-sm text-ink"
+          // `.picker-below` is the one thing the size menu asks differently: it never flips
+          // above its own control (`src/index.css`).
+          className="sort-control picker-below min-h-11 w-full cursor-pointer border border-sand bg-ivory px-3 pr-9 text-sm text-ink"
           value={selectedSku ?? variants[0].sku}
           onChange={(event) => onSelect(event.target.value)}
         >

@@ -118,6 +118,17 @@
       position-try-fallbacks: block-start span-inline-start;
     }
 
+    /* The size menu of a perfume opens **downwards and nowhere else** (owner request). It
+       hangs under a price and a heading, so a list that jumps above its own control covers
+       the very size it is being used to choose. `position-try-fallbacks: none` removes the
+       flip the sort control keeps for itself: a sort menu turning above near the bottom edge
+       is a mercy, a size menu doing the same is a contradiction. The area is repeated so this
+       rule states both halves of its own position. */
+    .sort-control.picker-below::picker(select) {
+      position-area: block-end span-inline-start;
+      position-try-fallbacks: none;
+    }
+
     /* Every row is a flex row that reserves the same trailing gutter, and the checkmark is
        ordered last and pushed into that gutter. The label of a row *with* a checkmark therefore
        starts at the same x as the label of a row without one, and the menu keeps one width

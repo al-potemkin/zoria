@@ -192,18 +192,19 @@ test.describe('product page', () => {
 
     const money = await shownPrice(page, 3400).boundingBox()
     const menu = await volumeMenu(page).boundingBox()
-    const sku = await page.getByText('Артикул: p-1-50').boundingBox()
     const button = await addButton(page).boundingBox()
+    const sku = await page.getByText('Артикул: p-1-50').boundingBox()
     expect(money).not.toBeNull()
     expect(menu).not.toBeNull()
     expect(sku).not.toBeNull()
     expect(button).not.toBeNull()
     if (!money || !menu || !sku || !button) return
 
-    // The price of the size, then the size, then the code, then the press — one column.
+    // The price of the size, then the size, then the press — and the code under it, as the
+    // receipt of what was pressed rather than a warning before it (owner request).
     expect(money.y).toBeLessThan(menu.y)
-    expect(menu.y).toBeLessThan(sku.y)
-    expect(sku.y).toBeLessThan(button.y)
+    expect(menu.y).toBeLessThan(button.y)
+    expect(button.y + button.height).toBeLessThan(sku.y)
     // The action is the widest thing in the block and reaches its right edge — as wide as the
     // size menu above it, never a small word floating under a full-width control.
     expect(button.width).toBeGreaterThanOrEqual(250)
@@ -269,7 +270,7 @@ test.describe('product page', () => {
     await expect(cartLink(page)).toHaveText('Корзина')
   })
 
-  test('writes brand and name in one voice and puts the way back next to the photograph', async ({
+  test('writes the brand over the name, in two voices, and puts the way back next to the photograph', async ({
     page,
   }) => {
     await mockGateway(page)
@@ -277,22 +278,38 @@ test.describe('product page', () => {
     await page.goto('/products/p-1')
     await expect(heading(page, 'Écharde')).toBeVisible()
 
-    // The brand is the name's equal — same typeface, same size — quieter by colour only.
+    // Two lines, two voices (owner request): the brand is the app's quiet small-caps label —
+    // Inter, upper case, wide letters, the same voice a cart line or a filter group uses — and
+    // the perfume itself is the one heading below it, in the serif it is sold by.
     const type = await page.evaluate(() => {
       const read = (el: Element) => {
         const cs = getComputedStyle(el)
-        return [
-          cs.fontFamily,
-          cs.fontSize,
-          cs.fontWeight,
-          cs.textTransform,
-          cs.letterSpacing,
-        ].join('|')
+        return {
+          family: cs.fontFamily,
+          size: parseFloat(cs.fontSize),
+          transform: cs.textTransform,
+          tracking: parseFloat(cs.letterSpacing),
+        }
       }
-      const name = document.querySelector('main h1')!
-      return { brand: read(name.previousElementSibling!), name: read(name) }
+      const productName = document.querySelector('main h1')!
+      const brand = productName.previousElementSibling as HTMLElement
+      return {
+        brand: read(brand),
+        name: read(productName),
+        brandAboveName: brand.getBoundingClientRect().bottom <= productName.getBoundingClientRect().top,
+        brandText: brand.textContent,
+      }
     })
-    expect(type.brand).toBe(type.name)
+
+    expect(type.brandAboveName).toBe(true)
+    expect(type.brandText).toBe('Maison Zoria') // written as sent, shown in upper case
+    expect(type.brand.family).toContain('Inter')
+    expect(type.brand.family).not.toContain('Cormorant')
+    expect(type.brand.transform).toBe('uppercase')
+    expect(type.brand.tracking).toBeGreaterThan(0)
+    expect(type.name.family).toContain('Cormorant Garamond')
+    expect(type.name.transform).toBe('none')
+    expect(type.name.size).toBeGreaterThan(type.brand.size)
 
     // «Вернуться в каталог» belongs with what it opens, not in a band of free space: the
     // distance is measured from the words themselves to the top of the photograph.
@@ -415,4 +432,64 @@ test.describe('product page', () => {
       expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width)
     }
   })
+
+  test('opens the size list downwards, and never above its own control', async ({ page }) => {
+    await mockGateway(page)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto('/products/p-1')
+    await expect(heading(page, 'Écharde')).toBeVisible()
+
+    const menu = volumeMenu(page)
+    /** Where the open list stands, measured against the control it belongs to. */
+    const shape = () =>
+      menu.evaluate((el) => {
+        const select = el as HTMLSelectElement
+        const box = select.getBoundingClientRect()
+        const hit = document.elementFromPoint(
+          Math.round(box.left + box.width / 2),
+          Math.round(box.bottom + 20),
+        )
+        return {
+          open: select.matches(':open'),
+          controlBottom: Math.round(box.bottom),
+          tops: [...select.options].map((option) => Math.round(option.getBoundingClientRect().top)),
+          // Just under the control is where a pointer goes first: it has to be a row of the
+          // list, not the page behind it.
+          hit: hit?.tagName ?? 'none',
+          fallbacks: getComputedStyle(select, '::picker(select)').positionTryFallbacks,
+        }
+      })
+
+    await menu.focus()
+    await page.keyboard.press('Alt+ArrowDown')
+    await page.waitForTimeout(300)
+    const roomy = await shape()
+
+    // The list hangs under the control (owner request): every row of it starts below the
+    // control's bottom edge, and the point just under the control belongs to a row.
+    expect(roomy.open).toBe(true)
+    expect(roomy.tops.length).toBeGreaterThan(1)
+    expect(Math.min(...roomy.tops)).toBeGreaterThan(roomy.controlBottom)
+    expect(roomy.hit).toBe('OPTION')
+    // And the flip that would lift the list over the size being chosen is switched off for
+    // this control (`.picker-below`, src/index.css). The catalogue's sort keeps its fallback —
+    // a sort menu turning above near the bottom edge is a mercy; a size menu doing it is not.
+    expect(roomy.fallbacks).toBe('none')
+
+    // A short window with the control pinned to the bottom edge: the room below runs out and
+    // the list still does not jump above the control.
+    await page.keyboard.press('Escape')
+    await page.setViewportSize({ width: 1280, height: 320 })
+    await page.evaluate(() => {
+      document.querySelector('select')?.scrollIntoView({ block: 'end' })
+    })
+    await menu.focus()
+    await page.keyboard.press('Alt+ArrowDown')
+    await page.waitForTimeout(300)
+    const tight = await shape()
+
+    expect(tight.open).toBe(true)
+    expect(Math.min(...tight.tops)).toBeGreaterThan(tight.controlBottom)
+  })
 })
+

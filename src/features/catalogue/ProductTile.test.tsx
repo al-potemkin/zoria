@@ -91,6 +91,15 @@ describe('ProductTile', () => {
     expect(screen.getByText(textIs(`${strings.catalogue.fromPrice} ${formatPrice(3200)}`))).toBeInTheDocument()
   })
 
+  it('puts the name on the first caption line and the brand under it', () => {
+    renderTile(tile)
+
+    const caption = screen.getByText('Écharde', { exact: true }).closest('p')
+    const lines = [...(caption?.querySelectorAll('span') ?? [])].map((line) => line.textContent)
+    // Two lines of their own, so every card of a row wears its price on the same height.
+    expect(lines).toEqual(['Écharde', 'Maison Zoria'])
+  })
+
   it('does not list the volumes on the card', () => {
     renderTile(tile)
 

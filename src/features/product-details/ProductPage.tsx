@@ -102,15 +102,19 @@ export function ProductPage() {
         <div className="flex flex-col gap-8">
           <header className="flex flex-col">
             {/*
-              Brand and name on one line, baseline-aligned; they wrap instead of overflowing when
-              the name is long. The type is written once, on the row, so the pair cannot drift
-              apart: same serif, same size, same weight — the brand is quieter by colour only.
-              The «<h1>» stays the product name alone, so the page keeps one unambiguous
-              accessible heading.
+              Two lines, two voices (owner request): the brand first, in Inter, small and in
+              upper case with wide letters — the way this app writes a brand everywhere else
+              (a cart line, a filter group) — and the name under it as the page's one heading,
+              in the serif it is sold by. The «<h1>» stays the product name alone, so the page
+              keeps one unambiguous accessible heading.
             */}
-            <div className="flex flex-wrap items-baseline gap-x-2.5 font-serif text-3xl font-medium">
-              {product.brand ? <p className="text-muted">{product.brand}</p> : null}
-              <h1>{product.name}</h1>
+            <div className="flex flex-col gap-1.5">
+              {product.brand ? (
+                <p className="font-sans text-[11px] uppercase tracking-[0.2em] text-muted">
+                  {product.brand}
+                </p>
+              ) : null}
+              <h1 className="font-serif text-3xl font-medium">{product.name}</h1>
             </div>
 
             {/* One column, not a row: «Пол:» above «Ароматика:» above «Описание:», labels in a
@@ -135,7 +139,7 @@ export function ProductPage() {
           </header>
 
           {/*
-            Money, size, code, action — the order a decision is made in. Price, SKU and
+            Money, size, action, code — the order a decision is made in. Price, SKU and
             availability belong to the selected variant, never to the product (AGENTS.md §7).
 
             Only volumes the shop can ship are offered, so a chosen volume is always a volume
@@ -163,17 +167,18 @@ export function ProductPage() {
               />
             )}
 
-            {/* The code sits at the right edge of the menu's width, directly above the
-                button: one place to look at before pressing. */}
+            {variant ? (
+              <AddToCartButton product={product} variant={variant} className="mt-4" />
+            ) : null}
+
+            {/* The code is the receipt of the decision, so it is written after the press rather
+                than before it: still the right edge of the menu's measure, still the size of
+                the selected variant. */}
             {variant ? (
               <p className="mt-2 text-right text-[11px] text-muted">
                 {strings.product.skuLabel}:{' '}
                 <span className="font-medium">{variant.sku}</span>
               </p>
-            ) : null}
-
-            {variant ? (
-              <AddToCartButton product={product} variant={variant} className="mt-4" />
             ) : null}
           </div>
         </div>
