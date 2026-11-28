@@ -102,37 +102,32 @@ export function ProductPage() {
         <div className="flex flex-col gap-8">
           <header className="flex flex-col">
             {/*
-              Two lines, two voices (owner request): the brand first, in Inter, small and in
-              upper case with wide letters — the way this app writes a brand everywhere else
-              (a cart line, a filter group) — and the name under it as the page's one heading,
-              in the serif it is sold by. The «<h1>» stays the product name alone, so the page
-              keeps one unambiguous accessible heading.
+              Two lines, two voices (owner request): the brand first, in Inter, in upper case
+              with wide letters — the way this app writes a brand everywhere else (a cart line,
+              a filter group) — and the name under it as the page's one heading, in the serif it
+              is sold by. Both are set larger than the app's usual small labels and page titles:
+              this is the one heading a customer came to read (owner request). The «<h1>» stays
+              the product name alone, so the page keeps one unambiguous accessible heading.
             */}
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               {product.brand ? (
-                <p className="font-sans text-[11px] uppercase tracking-[0.2em] text-muted">
+                <p className="font-sans text-[13px] uppercase tracking-[0.2em] text-muted">
                   {product.brand}
                 </p>
               ) : null}
-              <h1 className="font-serif text-3xl font-medium">{product.name}</h1>
+              <h1 className="font-serif text-4xl font-medium">{product.name}</h1>
             </div>
 
-            {/* One column, not a row: «Пол:» above «Ароматика:» above «Описание:», labels in a
-                left rail so the values start on the same line. The description is a fact about
-                the perfume like the other two, so it lives in the same block. */}
-            <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-2.5 gap-y-1.5 text-sm">
+            {/* A left rail of two labelled facts, so the values start on one line. The
+                description is not here: it is prose about the perfume, not a fact to compare,
+                and it belongs under the decision it explains (owner request). */}
+            <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-2.5 gap-y-1.5 text-sm">
               <dt className="text-muted">{strings.product.genderLabel}</dt>
               <dd>{genderLabel(product.gender)}</dd>
               {product.scents.length > 0 ? (
                 <>
                   <dt className="text-muted">{strings.product.scentsLabel}</dt>
                   <dd>{product.scents.map(scentLabel).join(', ')}</dd>
-                </>
-              ) : null}
-              {product.description ? (
-                <>
-                  <dt className="text-muted">{strings.product.descriptionLabel}</dt>
-                  <dd className="whitespace-pre-line leading-relaxed">{product.description}</dd>
                 </>
               ) : null}
             </dl>
@@ -149,8 +144,9 @@ export function ProductPage() {
           <div className="border-t border-sand pt-6">
             {variant ? (
               // The one place this variant's price is written; it changes under the user's
-              // fingers as the menu moves, so it is the page's live region.
-              <p aria-live="polite" className="mb-5">
+              // fingers as the menu moves, so it is the page's live region. It stands close
+              // over the menu it prices (owner request) — the two are one answer.
+              <p aria-live="polite" className="mb-3">
                 <Price value={variant.price} className="text-2xl" />
               </p>
             ) : null}
@@ -181,6 +177,16 @@ export function ProductPage() {
               </p>
             ) : null}
           </div>
+
+          {/*
+            What the perfume is made of, last (owner request): under the size and the press,
+            where a customer who has already decided looks for the story — and without a word
+            in front of it. It is the only prose on the page, so «Описание:» would only be a
+            label for the one thing on this page that cannot be mistaken for anything else.
+          */}
+          {product.description ? (
+            <p className="whitespace-pre-line leading-relaxed text-muted">{product.description}</p>
+          ) : null}
         </div>
       </div>
     </Page>
@@ -218,8 +224,8 @@ function ProductSkeleton() {
           </div>
         </div>
         <div className="flex flex-col gap-4">
-          <Skeleton className="h-3 w-24" />
-          <Skeleton className="h-9 w-2/3" />
+          <Skeleton className="h-3.5 w-28" />
+          <Skeleton className="h-10 w-2/3" />
           <Skeleton className="h-4 w-40" />
           <Skeleton className="mt-4 h-8 w-32" />
           <Skeleton className="h-11 w-full max-w-sm" />

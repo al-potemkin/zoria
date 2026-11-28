@@ -401,17 +401,20 @@ test.describe('catalogue filters', () => {
     await expect(first).toContainText('Nez Noir')
     await expect(first).toContainText('Арома 1')
 
-    // Brand and name are one voice: same typeface, same size, no small caps between them.
+    // The two lines are two voices (owner request): the name in the serif the perfume is sold
+    // by, the brand in Inter — the voice this app writes brands in everywhere else — same size,
+    // same weight, quieter by colour only.
     const type = await first.evaluate((el) => {
       const read = (node: Element) => {
         const cs = getComputedStyle(node)
-        return [
-          cs.fontFamily,
-          cs.fontSize,
-          cs.fontWeight,
-          cs.textTransform,
-          cs.letterSpacing,
-        ].join('|')
+        return {
+          family: cs.fontFamily,
+          size: cs.fontSize,
+          weight: cs.fontWeight,
+          transform: cs.textTransform,
+          tracking: cs.letterSpacing,
+          color: cs.color,
+        }
       }
       const [productName, brand] = [...el.querySelectorAll('span')]
       return {
@@ -422,7 +425,15 @@ test.describe('catalogue filters', () => {
           productName.getBoundingClientRect().bottom <= brand.getBoundingClientRect().top,
       }
     })
-    expect(type.name).toBe(type.brand)
+    expect(type.brand.family).toContain('Inter')
+    expect(type.brand.family).not.toContain('Cormorant')
+    expect(type.name.family).toContain('Cormorant Garamond')
+    expect(type.brand.size).toBe(type.name.size)
+    expect(type.brand.weight).toBe(type.name.weight)
+    expect(type.brand.transform).toBe(type.name.transform)
+    expect(type.brand.tracking).toBe(type.name.tracking)
+    // …and the brand is the muted of the two, which is all that separates them now.
+    expect(type.brand.color).not.toBe(type.name.color)
     expect(type.nameOnTheFirstLine).toBe(true)
 
     // The two lines are set close — 1.2 of the size, not the roomy default — while the block

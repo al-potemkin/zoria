@@ -168,19 +168,35 @@ test.describe('product page', () => {
     await expect(shownPrice(page, 3400)).toHaveCount(1)
   })
 
-  test('keeps the description in the same block as gender and profile', async ({ page }) => {
+  test('leaves the description under the press, and prints no word in front of it', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
     await mockGateway(page)
     await page.goto('/products/p-1')
-    // `allTextContents` does not wait: the product has to be on screen first.
     await expect(heading(page, 'Écharde')).toBeVisible()
 
+    // The block of facts is two facts now: the description left it for the place under the
+    // decision it explains, and it left without its label (owner request).
     const fields = page.locator('main dl').first()
-    expect(await fields.locator('dt').allTextContents()).toEqual([
-      'Пол:',
-      'Ароматика:',
-      'Описание:',
-    ])
-    await expect(fields.getByText('Дым, пачули и чуть ванили.')).toBeVisible()
+    expect(await fields.locator('dt').allTextContents()).toEqual(['Пол:', 'Ароматика:'])
+    await expect(page.getByText('Описание:')).toHaveCount(0)
+
+    const description = page.getByText('Дым, пачули и чуть ванили.')
+    await expect(description).toBeVisible()
+    const prose = await description.boundingBox()
+    const button = await addButton(page).boundingBox()
+    const menu = await volumeMenu(page).boundingBox()
+    expect(prose).not.toBeNull()
+    expect(button).not.toBeNull()
+    expect(menu).not.toBeNull()
+    if (!prose || !button || !menu) return
+
+    expect(prose.y).toBeGreaterThan(button.y + button.height)
+    expect(prose.y).toBeGreaterThan(menu.y + menu.height)
+    // The paragraph, not a table cell: it takes the column's whole measure to breathe in.
+    const column = await page.locator('main h1').boundingBox()
+    expect(prose.width).toBeGreaterThanOrEqual((column?.width ?? 0) * 0.9)
   })
 
   test('stacks money, size and action in the order the decision is made', async ({
@@ -205,6 +221,18 @@ test.describe('product page', () => {
     expect(money.y).toBeLessThan(menu.y)
     expect(menu.y).toBeLessThan(button.y)
     expect(button.y + button.height).toBeLessThan(sku.y)
+    // The price stands close over the volume block it prices (owner request): the two are one
+    // answer, not two blocks of a form. Measured to the top of that block — its «Объём» label
+    // included, since that is where the dropdown begins — this gap was 20 px before.
+    const volumeBlock = page
+      .locator('main label')
+      .filter({ has: page.getByRole('combobox', { name: /Объём/ }) })
+    const block = await volumeBlock.boundingBox()
+    expect(block).not.toBeNull()
+    if (block) {
+      expect(menu.y).toBeGreaterThan(block.y)
+      expect(block.y - (money.y + money.height)).toBeLessThan(18)
+    }
     // The action is the widest thing in the block and reaches its right edge — as wide as the
     // size menu above it, never a small word floating under a full-width control.
     expect(button.width).toBeGreaterThanOrEqual(250)
@@ -310,6 +338,10 @@ test.describe('product page', () => {
     expect(type.name.family).toContain('Cormorant Garamond')
     expect(type.name.transform).toBe('none')
     expect(type.name.size).toBeGreaterThan(type.brand.size)
+    // Both are larger than the app's usual small label and its usual page title (owner
+    // request): this is the one heading a customer came to read.
+    expect(type.brand.size).toBeGreaterThanOrEqual(13)
+    expect(type.name.size).toBeGreaterThanOrEqual(36)
 
     // «Вернуться в каталог» belongs with what it opens, not in a band of free space: the
     // distance is measured from the words themselves to the top of the photograph.

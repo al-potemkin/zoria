@@ -213,22 +213,28 @@ describe('ProductPage', () => {
     expect(line?.nextElementSibling).toBeNull()
   })
 
-  it('writes the description into the block with gender and profile', async () => {
+  it('puts the description under the press, with no label in front of it', async () => {
     mockQuery({ data: product() })
     renderPage()
 
     const fields = await screen.findByText('Унисекс')
     const list = fields.closest('dl')
+    const description = await screen.findByText('Ирис, фиалка, немного ветивера.')
 
-    // One block, one shape: three labelled facts, the description among them.
+    // The block of facts is two facts now: the description left it (owner request), and with
+    // it went its label — prose on a page of its own needs no caption.
     expect([...(list?.querySelectorAll('dt') ?? [])].map((dt) => dt.textContent)).toEqual([
       'Пол:',
       'Ароматика:',
-      'Описание:',
     ])
-    expect(list?.textContent).toContain('Ирис, фиалка, немного ветивера.')
-    // Labels form the left rail of the same grid, so the values start on one line.
-    expect(list?.className).toContain('grid-cols-[auto_1fr]')
+    expect(list?.contains(description)).toBe(false)
+    expect(screen.queryByText('Описание:')).toBeNull()
+
+    // And it stands after the decision it explains: the button is earlier in the document.
+    const button = addButton()
+    expect(
+      Boolean(button.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true)
   })
 
   it('adds the selected variant to the cart, keyed by its SKU', async () => {

@@ -175,7 +175,6 @@ export const strings = {
     // shape on every field, and nothing to remember when a new fact line is added.
     genderLabel: 'Пол:',
     scentsLabel: 'Ароматика:',
-    descriptionLabel: 'Описание:',
     noVariants: 'Вариантов сейчас нет',
     add: 'В корзину',
     added: 'Добавлено',
