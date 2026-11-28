@@ -288,7 +288,7 @@ describe('CataloguePage', () => {
     expect(within(brands).getAllByRole('checkbox')).toHaveLength(14)
   })
 
-  it('collapses a category without hiding what was chosen inside it', async () => {
+  it('folds a category without undoing the choice made inside it', async () => {
     const panel = await panelOf()
 
     const chosen = within(panel).getByRole('checkbox', { name: /Nez Noir/ })
@@ -301,9 +301,9 @@ describe('CataloguePage', () => {
     fireEvent.click(within(disclosure).getByText(strings.catalogue.groups.brand))
 
     expect(disclosure.open).toBe(false)
-    // Folding must not undo the choice. (That the folded header then names the value needs a
-    // real browser: jsdom flips `open` on the element without delivering the `toggle` event
-    // React renders from — e2e/catalogue.spec.ts covers the header itself.)
+    // Folding must not undo the choice, and it does not repeat it either: what is filtering is
+    // written once, as the tags above the results. (Both halves need a real browser to check
+    // the header itself: e2e/catalogue.spec.ts.)
     expect(within(panel).getByRole('checkbox', { name: /Nez Noir/ })).toBeChecked()
   })
 
@@ -351,5 +351,37 @@ describe('CataloguePage', () => {
 
     expect(within(panel).queryAllByRole('slider')).toHaveLength(0)
     expect(within(panel).getByRole('textbox', { name: strings.catalogue.priceMinLabel })).toBeEnabled()
+  })
+
+  it('lists each chosen filter as a tag above the grid, and drops it from there', async () => {
+    renderPage()
+    const panel = screen.getByRole('complementary', { name: strings.catalogue.filters })
+    await waitFor(() => expect(screen.getByText('Écharde')).toBeInTheDocument())
+
+    // Nothing is chosen, so there is no row of tags to look at.
+    expect(screen.queryByRole('group', { name: strings.catalogue.activeFilters })).toBeNull()
+
+    fireEvent.click(within(panel).getByRole('checkbox', { name: /Maison Zoria/ }))
+    fireEvent.click(within(panel).getByRole('checkbox', { name: new RegExp(strings.catalogue.groups.inStock) }))
+
+    const tags = await screen.findByRole('group', { name: strings.catalogue.activeFilters })
+    await waitFor(() =>
+      expect(queryFor('/api/products')).toMatchObject({ brand: ['Maison Zoria'], inStock: true }),
+    )
+    expect(tags).toHaveTextContent('Maison Zoria')
+    expect(tags).toHaveTextContent(strings.catalogue.groups.inStock)
+
+    // The tags sit between the tools and the results they produced.
+    const tile = screen.getByText('Écharde').closest('a') as HTMLElement
+    expect(tags.compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: `${strings.catalogue.removeFilter}: Maison Zoria` }),
+    )
+
+    await waitFor(() => expect(queryFor('/api/products').brand).toBeUndefined())
+    expect(tags).not.toHaveTextContent('Maison Zoria')
+    // The other filter is left alone.
+    expect(queryFor('/api/products').inStock).toBe(true)
   })
 })

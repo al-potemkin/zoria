@@ -135,6 +135,12 @@ const grouped = (value: number) => value.toLocaleString('uk-UA').replace(/[\u00a
 const fromPrice = (value: number) => new RegExp(`от\\s${grouped(value)}`)
 const onePrice = (value: number) => new RegExp(grouped(value))
 
+/** A removable tag above the grid: its accessible name says which filter it drops. */
+const chip = (page: Page, label: string) =>
+  page.getByRole('button', { name: `Убрать фильтр: ${label}` })
+const priceChip = (page: Page, side: 'от' | 'до', value: number) =>
+  page.getByRole('button', { name: new RegExp(`Убрать фильтр:\\s?${side}\\s${grouped(value)}`) })
+
 test.describe('catalogue', () => {
   test.beforeEach(async ({ page }) => {
     await mockGateway(page)
@@ -343,7 +349,9 @@ test.describe('catalogue filters', () => {
     expect(priceY?.y).toBeCloseTo(moneyBox?.y ?? 0, -1)
   })
 
-  test('collapses a category, and a folded one still says what it filters by', async ({ page }) => {
+  test('folds a category down to its name, and keeps the filtering above the results', async ({
+    page,
+  }) => {
     await page.goto('/catalogue')
     const brands = page.getByRole('group', { name: 'Бренд' })
     await expect(brands.getByRole('checkbox', { name: /Nez Noir/ })).toBeVisible()
@@ -351,17 +359,77 @@ test.describe('catalogue filters', () => {
     await brands.getByRole('checkbox', { name: /Nez Noir/ }).click()
     // p-2 is the other brand: its disappearance is the proof the grid re-asked and answered.
     await expect(name(page, 2)).toHaveCount(0)
+    // The value a customer chose is written where the results are — once, not twice.
+    await expect(chip(page, 'Nez Noir')).toBeVisible()
 
     await brands.locator('summary').click()
-    // Folded: the list is away, but the reason the grid changed stays on the header.
     await expect(brands.getByRole('checkbox', { name: /Nez Noir/ })).toBeHidden()
-    await expect(brands.locator('summary')).toContainText('Nez Noir')
-    // The filter itself is untouched by folding.
+    // A folded header names its category and nothing else.
+    await expect(brands.locator('summary')).toHaveText('Бренд')
+    // The filter itself is untouched by folding, and the tag still says it is there.
     await expect(name(page, 1)).toBeVisible()
     await expect(name(page, 3)).toBeVisible()
+    await expect(chip(page, 'Nez Noir')).toBeVisible()
 
     await brands.locator('summary').click()
     await expect(brands.getByRole('checkbox', { name: /Nez Noir/ })).toBeChecked()
+  })
+
+  test('writes every chosen filter into a tag above the grid, and drops it from there', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 950 })
+    await page.goto('/catalogue?brand=Nez%20Noir&gender=WOMEN&volume=30&priceMax=4000&inStock=true')
+    const tags = page.getByRole('group', { name: 'Активные фильтры' })
+    await expect(name(page, 1)).toBeVisible()
+
+    for (const label of ['Nez Noir', 'Женские', '30 мл', 'В наличии']) {
+      await expect(chip(page, label)).toBeVisible()
+    }
+    await expect(priceChip(page, 'до', 4000)).toBeVisible()
+
+    // Between the tools and the tiles: the tags explain the grid they sit over.
+    const strip = await tags.boundingBox()
+    const firstTile = await name(page, 1).boundingBox()
+    expect((strip?.y ?? 0) + (strip?.height ?? 0)).toBeLessThanOrEqual((firstTile?.y ?? 0) + 1)
+
+    const asked = page.waitForRequest((req) => {
+      if (new URL(req.url()).pathname !== '/api/products') return false
+      const q = new URL(req.url()).searchParams
+      return q.has('gender') && !q.has('brand')
+    })
+    await chip(page, 'Nez Noir').click()
+    await expect(asked).resolves.toBeTruthy()
+
+    await expect(chip(page, 'Nez Noir')).toHaveCount(0)
+    expect(page.url()).not.toContain('brand=')
+    await expect(page.getByRole('checkbox', { name: /^Nez Noir/ })).not.toBeChecked()
+    // Removing one tag leaves the rest of the filters standing.
+    await expect(chip(page, 'Женские')).toBeVisible()
+    await expect(page.getByRole('checkbox', { name: /Женские/ })).toBeChecked()
+  })
+
+  test('gives the tags room of their own and stays out of the way on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 767 })
+    await page.goto('/catalogue?brand=Nez%20Noir&scent=WOODY&gender=WOMEN&volume=30&inStock=true')
+    const tags = page.getByRole('group', { name: 'Активные фильтры' })
+    // The mock only answers with the chosen brand, so any tile is the proof the grid re-asked.
+    await expect(page.locator('main a[href^="/products/"]').first()).toBeVisible()
+
+    // Five tags on a 375 px screen wrap onto more than one line — and a press still removes.
+    expect(((await tags.boundingBox())?.height ?? 0)).toBeGreaterThan(44)
+    const box = await chip(page, 'Nez Noir').boundingBox()
+    expect(box?.width).toBeGreaterThanOrEqual(32)
+    expect(box?.height).toBeGreaterThanOrEqual(36)
+    // Wrapping, not scrolling sideways: a narrow screen must not gain a horizontal bar.
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBe(0)
+
+    await chip(page, 'Nez Noir').click()
+    await expect(chip(page, 'Nez Noir')).toHaveCount(0)
   })
 
   test('searches the brand list without touching the other categories', async ({ page }) => {
@@ -550,9 +618,22 @@ test.describe('catalogue furniture', () => {
     // The panel opens without a line above «Бренд» and closes without one above «Сбросить»:
     // the hairline under «Каталог» is the line that starts the whole block.
     expect(rules).toEqual({ first: '0px', second: '1px', last: '0px' })
+
+    // And «Сбросить фильтры» belongs to the controls it clears: the distance from the last of
+    // them to the button is the panel's own breathing, not a column's worth of air.
+    const gap = await aside.evaluate((node) => {
+      const rows = [...(node.firstElementChild as HTMLElement).children] as HTMLElement[]
+      const lastControl = rows[rows.length - 2]
+      const reset = rows[rows.length - 1].firstElementChild as HTMLElement
+      return Math.round(reset.getBoundingClientRect().top - lastControl.getBoundingClientRect().bottom)
+    })
+    expect(gap).toBeLessThanOrEqual(10)
+    expect(gap).toBeGreaterThanOrEqual(2)
   })
 
-  test('drops the sort menu over the control, straight under the line', async ({ page }) => {
+  test('opens the sort list under the control, never over the words it is choosing between', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1280, height: 950 })
     await page.goto('/catalogue')
     const select = page.locator('select.sort-control')
@@ -568,14 +649,28 @@ test.describe('catalogue furniture', () => {
     await page.waitForTimeout(300)
     expect(await select.evaluate((el) => el.matches(':open'))).toBe(true)
 
-    // Where the second option of a menu starting at the control's own top edge sits. A menu
-    // that opened below the control would have its first option there instead, and nothing
-    // would change.
+    // The control is 36 px tall. Its list starts below that, so the second option sits about
+    // 84 px from the control's top edge. A menu drawn over the control would have its third
+    // option there instead — «Цена ↓» — and that difference is the whole assertion.
     const point = await select.evaluate((el) => {
       const box = el.getBoundingClientRect()
-      return { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + 55) }
+      return { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + 84) }
     })
     await page.mouse.click(point.x, point.y)
+
+    await expect(select).toHaveValue('PRICE_ASC')
+
+    // Pressing the control while the list is open is the control doing its own job — closing —
+    // and not a row of the list: the sort stays where it was.
+    await select.focus()
+    await page.keyboard.press('Alt+ArrowDown')
+    await page.waitForTimeout(300)
+    expect(await select.evaluate((el) => el.matches(':open'))).toBe(true)
+    const inside = await select.evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      return { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + 18) }
+    })
+    await page.mouse.click(inside.x, inside.y)
 
     await expect(select).toHaveValue('PRICE_ASC')
   })

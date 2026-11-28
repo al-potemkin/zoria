@@ -111,6 +111,10 @@ export const strings = {
     filters: 'Фильтры',
     closeFilters: 'Закрыть фильтры',
     reset: 'Сбросить фильтры',
+    /** Names the row of removable tags above the results. */
+    activeFilters: 'Активные фильтры',
+    /** Prefix of a tag's accessible name: pressing it removes the filter it names. */
+    removeFilter: 'Убрать фильтр',
     groups: {
       brand: 'Бренд',
       gender: 'Пол',

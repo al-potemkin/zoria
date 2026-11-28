@@ -60,7 +60,6 @@ export function FilterPanel({
     <div className="flex flex-col">
       <Group
         title={strings.catalogue.groups.brand}
-        chosen={filters.brand}
         query={brandQuery}
         onQueryChange={setBrandQuery}
         placeholder={strings.catalogue.searchBrandPlaceholder}
@@ -83,10 +82,7 @@ export function FilterPanel({
         )}
       </Group>
 
-      <Group
-        title={strings.catalogue.groups.scent}
-        chosen={filters.scent.map(scentLabel)}
-      >
+      <Group title={strings.catalogue.groups.scent}>
         {isLoading ? (
           <LoadingOptions />
         ) : (
@@ -102,10 +98,7 @@ export function FilterPanel({
         )}
       </Group>
 
-      <Group
-        title={strings.catalogue.groups.gender}
-        chosen={filters.gender.map(genderLabel)}
-      >
+      <Group title={strings.catalogue.groups.gender}>
         {isLoading ? (
           <LoadingOptions />
         ) : (
@@ -121,10 +114,7 @@ export function FilterPanel({
         )}
       </Group>
 
-      <Group
-        title={strings.catalogue.groups.volume}
-        chosen={filters.volume.map((value) => `${value} ${strings.catalogue.ml}`)}
-      >
+      <Group title={strings.catalogue.groups.volume}>
         {isLoading ? (
           <LoadingOptions />
         ) : (
@@ -158,11 +148,13 @@ export function FilterPanel({
       </div>
 
       {/*
-        Below the groups and always rendered: the way out of a filter should not be something
-        the customer has to discover by selecting one first. It stays inert while nothing is
-        chosen, because `reset` rewrites the whole URL — the chosen sort included.
+        Reset sits directly under the controls it clears — close enough to be read as one of
+        them rather than as a button parked at the foot of the column. Below the groups and
+        always rendered: the way out of a filter should not be something the customer has to
+        discover by selecting one first. It stays inert while nothing is chosen, because
+        `reset` rewrites the whole URL — the chosen sort included.
       */}
-      <div className="pb-2 pt-3">
+      <div className="pb-2 pt-1">
         <Button
           variant="ghost"
           className="w-full justify-center"
@@ -191,13 +183,14 @@ function facetValues<T>(
 /**
  * One category: a hairline, the title as the control that folds it, and a list of options
  * under it that never grows past ten rows. The title keeps the group's semantics — the
- * options name it as their group — while being the thing the customer presses. When a folded
- * category is part of what is filtering the grid, its chosen values stay on the header:
- * folding must not hide the reason the catalogue changed.
+ * options name it as their group — while being the thing the customer presses.
+ *
+ * A folded header says only which category it hides. What is filtering the grid is written
+ * once, as the tags above the results, so the same values never live in two places that can
+ * drift apart — and a fold stays a fold.
  */
 function Group({
   title,
-  chosen = [],
   children,
   query,
   onQueryChange,
@@ -205,8 +198,6 @@ function Group({
   searchLabel,
 }: {
   title: string
-  /** What this category currently filters by, in the words the list itself uses. */
-  chosen?: string[]
   children: ReactNode
   /** Present only where a list can outgrow ten rows: brands. */
   query?: string
@@ -228,13 +219,7 @@ function Group({
         <span id={titleId} className="shrink-0">
           {title}
         </span>
-        {open || chosen.length === 0 ? (
-          <span aria-hidden="true" className="min-w-0 flex-1" />
-        ) : (
-          <span className="min-w-0 flex-1 truncate text-right tracking-normal text-accent">
-            {chosen.join(' · ')}
-          </span>
-        )}
+        <span aria-hidden="true" className="min-w-0 flex-1" />
         <ChevronDown
           size={14}
           aria-hidden="true"

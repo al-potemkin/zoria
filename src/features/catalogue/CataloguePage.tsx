@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { FilterPanel } from '@/features/catalogue/FilterPanel'
+import { ActiveFilters } from '@/features/catalogue/ActiveFilters'
 import { ProductTile } from '@/features/catalogue/ProductTile'
 import { toTiles } from '@/features/catalogue/mappers'
 import { useFacets, useProductPage } from '@/features/catalogue/queries'
@@ -65,6 +66,11 @@ export function CataloguePage() {
             />
             <SortSelect sort={activeSort(filters)} onChange={(sort) => update({ sort })} />
           </div>
+
+          {/* Chosen filters, as removable tags, between the tools and the results they produced.
+              Above the empty state too: when nothing matches, this is where the customer sees
+              what to drop. */}
+          <ActiveFilters filters={filters} onToggle={toggle} onChange={update} />
 
           {showError ? (
             <div className="mt-8">
@@ -136,14 +142,10 @@ export function CataloguePage() {
  * `:focus-visible` ring in `src/index.css` still marks it for the keyboard, and stays hidden
  * for the mouse.
  *
- * The menu opens downwards from the hairline and covers the control it belongs to: the two
- * anchor-positioning properties on `::picker(select)` — `position-area: span-block-start`
- * (start at the control's own top edge, so the list grows down over the words it replaces)
- * and `position-try-fallbacks: flip-block` (turn the other way when the space below is too
- * short) — are written as arbitrary properties because no utility exists for them and the
- * picker accepts no other styling. In Firefox there is no `::picker(select)` pseudo, so they
- * match nothing and the list opens the way the platform draws it. The option rows themselves
- * are painted in `src/index.css` (`.sort-control`).
+ * The list drops below the control and never sits on top of it — that is the browser's own
+ * placement, so nothing is styled here: an option the customer has to read is not helped by a
+ * menu that hides the words it is choosing between. The option rows themselves are painted in
+ * `src/index.css` (`.sort-control`).
  */
 function SortSelect({ sort, onChange }: { sort: ProductSort; onChange: (sort: ProductSort) => void }) {
   return (
@@ -152,7 +154,7 @@ function SortSelect({ sort, onChange }: { sort: ProductSort; onChange: (sort: Pr
         aria-label={strings.catalogue.sortBy}
         value={sort}
         onChange={(event) => onChange(event.target.value as ProductSort)}
-        className="peer sort-control min-h-9 cursor-pointer bg-transparent py-1 pl-3 pr-8 text-sm text-ink transition-colors hover:text-accent open:text-accent motion-reduce:transition-none pointer-coarse:min-h-11 [&::picker(select)]:[position-area:span-block-start] [&::picker(select)]:[position-try-fallbacks:flip-block]"
+        className="peer sort-control min-h-9 cursor-pointer bg-transparent py-1 pl-3 pr-8 text-sm text-ink transition-colors hover:text-accent open:text-accent motion-reduce:transition-none pointer-coarse:min-h-11"
       >
         {SORT_VALUES.map((value) => (
           <option key={value} value={value}>
