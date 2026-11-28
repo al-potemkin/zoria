@@ -3,16 +3,16 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { ChevronLeft } from 'lucide-react'
 import { Page } from '@/components/layout/Page'
 import { ErrorState } from '@/components/ui/ErrorState'
+import { Price } from '@/components/ui/Price'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { buttonClass } from '@/components/ui/button-styles'
 import { genderLabel, scentLabel } from '@/lib/labels'
-import { formatPrice } from '@/lib/format'
 import { strings } from '@/lib/strings'
 import { toAppError } from '@/lib/errors'
 import { useProductDetail } from '@/features/product-details/queries'
 import { resolveVariant, toProductView } from '@/features/product-details/mappers'
 import { ImageCarousel } from '@/features/product-details/ImageCarousel'
-import { VariantSelector } from '@/features/product-details/VariantSelector'
+import { VolumeSelect } from '@/features/product-details/VolumeSelect'
 import { AddToCartButton } from '@/features/product-details/AddToCartButton'
 
 /**
@@ -109,49 +109,48 @@ export function ProductPage() {
             </dl>
           </header>
 
-          <div className="flex flex-col gap-5 border-t border-sand pt-6">
-            <VariantSelector
+          {/*
+            Money, size, code, action — the order a decision is made in. Price, SKU and
+            availability belong to the selected variant, never to the product (AGENTS.md §7).
+
+            A volume that cannot be bought gets neither price nor button: the line under the
+            menu says «Нет в наличии» once, and a block with nothing inviting in it is the
+            honest shape of «you cannot order this now».
+          */}
+          <div className="border-t border-sand pt-6">
+            {variant?.inStock ? (
+              // The one place this variant's price is written; it changes under the user's
+              // fingers as the menu moves, so it is the page's live region.
+              <p aria-live="polite" className="mb-5">
+                <Price value={variant.price} className="text-2xl" />
+              </p>
+            ) : null}
+
+            <VolumeSelect
               variants={product.variants}
               selectedSku={variant?.sku ?? null}
               onSelect={setPickedSku}
             />
 
-            {/*
-              Price on the left, the cart button on the right — one line for the decision. The
-              chips name only a volume, so this is the only place its price is written, and it
-              is the one thing on the page that changes under the user's fingers.
-
-              A volume that cannot be bought gets neither: no price, no button. The line under
-              this one already says «Нет в наличии», and a block with nothing inviting in it is
-              the honest shape of «you cannot order this now».
-            */}
-            {variant?.inStock ? (
-              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-                <p aria-live="polite" className="font-serif text-2xl">
-                  {variant.price === null
-                    ? strings.common.notSpecified
-                    : formatPrice(variant.price)}
-                </p>
-
-                <AddToCartButton product={product} variant={variant} />
-              </div>
-            ) : null}
-
-            {/* Availability on the left, SKU on the right, on the line right below the button:
-                one place to look at before deciding, and the SKU never jumps when the
+            {/* Availability on the left, SKU on the right, on the line directly above the
+                button: one place to look at before pressing, and the SKU never jumps when the
                 availability changes because the left slot is always there. */}
             {variant ? (
-              <div className="flex w-full flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <p className="mt-2 flex w-full flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 {variant.inStock ? (
                   <span aria-hidden="true" />
                 ) : (
                   <span className="text-sm text-muted">{strings.catalogue.inStockPlate}</span>
                 )}
-                <p className="text-[11px] text-muted">
+                <span className="text-[11px] text-muted">
                   {strings.product.skuLabel}:{' '}
                   <span className="font-medium">{variant.sku}</span>
-                </p>
-              </div>
+                </span>
+              </p>
+            ) : null}
+
+            {variant?.inStock ? (
+              <AddToCartButton product={product} variant={variant} className="mt-4" />
             ) : null}
           </div>
         </div>

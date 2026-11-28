@@ -140,6 +140,10 @@ export const strings = {
     },
     fromPrice: 'от',
     inStockPlate: 'Нет в наличии',
+    /** A volume inside the quick-add menu that cannot be ordered right now. */
+    outOfStockOption: 'нет в наличии',
+    /** The hover panel could not read the product; the tile itself still opens. */
+    quickAddFailed: 'Объёмы сейчас не загрузились',
     imageAlt: '{name}, {brand}',
     noImage: 'Фотографии пока нет',
     empty: 'Ничего не найдено',
@@ -201,7 +205,6 @@ export const strings = {
     quantity: 'Количество',
     decrease: 'Уменьшить количество',
     increase: 'Увеличить количество',
-    quantityHint: 'От 1 до 1000 штук',
     lineTotal: 'Сумма',
     remove: 'Удалить',
     removeNamed: 'Удалить {name}',

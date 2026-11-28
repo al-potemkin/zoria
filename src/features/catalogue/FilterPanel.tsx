@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { genderLabel, scentLabel } from '@/lib/labels'
 import { formatPrice } from '@/lib/format'
 import { strings } from '@/lib/strings'
+import { scrollbarSkin } from '@/features/catalogue/filter-styles'
 import type { CatalogueFilters, FacetsDto } from '@/features/catalogue/filters'
 
 type FilterPanelProps = {
@@ -253,7 +254,7 @@ function Group({
         is never cut off by the clip.
       */}
       <div
-        className="-mx-1.5 mt-1 overflow-y-auto overscroll-contain px-1.5 pb-4"
+        className={`-mx-1.5 mt-1 overflow-y-auto overscroll-contain px-1.5 pb-4 ${scrollbarSkin}`}
         style={{ maxHeight: optionsMaxHeight }}
       >
         <div className="flex flex-col">{children}</div>

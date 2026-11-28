@@ -12,10 +12,16 @@ describe('formatPrice', () => {
     expect(plain(formatPrice(0))).toBe('0 ₴')
   })
 
-  it('keeps up to two decimals and uses the decimal comma', () => {
-    expect(plain(formatPrice(2499.75))).toBe('2 499,75 ₴')
-    expect(plain(formatPrice(1299.5))).toBe('1 299,5 ₴')
-    expect(plain(formatPrice(0.99))).toBe('0,99 ₴')
+  it('keeps up to two decimals and separates them with a dot', () => {
+    // The owner's rule: kopecks come after a dot, not after the `uk-UA` comma. The grouping
+    // space and the ₴ sign still belong to `uk-UA` — only the decimal separator is rewritten.
+    expect(plain(formatPrice(2499.75))).toBe('2 499.75 ₴')
+    expect(plain(formatPrice(1299.5))).toBe('1 299.5 ₴')
+    expect(plain(formatPrice(0.99))).toBe('0.99 ₴')
+  })
+
+  it('never invents decimals a whole amount does not have', () => {
+    expect(plain(formatPrice(2500))).not.toContain('.')
   })
 
   it('groups thousands with a non-breaking space', () => {

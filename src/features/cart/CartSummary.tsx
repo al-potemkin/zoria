@@ -25,7 +25,14 @@ export function CartSummary({ summary, isRefreshing }: { summary: CartSummaryDat
         <span className="font-serif text-3xl">{formatPrice(summary.total)}</span>
       </p>
 
-      <p className="max-w-sm text-xs text-muted md:text-right">{strings.cart.totalHint}</p>
+      {/* The one sentence about what this sum is: prices and stock are checked by the
+          warehouse, so it says it whole — on one line, instead of breaking it in half. From
+          the small tablet up there is room for the words; on a narrow phone the line would be
+          wider than the screen, so there it is allowed to take a second turn rather than push
+          the page sideways. */}
+      <p className="text-[11px] text-muted sm:whitespace-nowrap sm:text-xs md:text-right">
+        {strings.cart.totalHint}
+      </p>
 
       {blocked ? <p className="text-sm text-danger">{strings.cart.checkoutBlocked}</p> : null}
 

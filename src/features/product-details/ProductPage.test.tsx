@@ -72,7 +72,13 @@ const addButton = () => screen.getByRole('button', { name: new RegExp(strings.pr
 /** A volume nobody can order gets no button at all — not a greyed-out one. */
 const noAddButton = () =>
   expect(screen.queryByRole('button', { name: new RegExp(strings.product.add) })).toBeNull()
-const chip = (volume: number) => screen.getByRole('button', { name: new RegExp(`^${volume} `) })
+/** Volumes are a menu now: the page asks the platform which size is chosen. */
+const volumeMenu = () =>
+  screen.getByRole('combobox', { name: new RegExp(strings.product.volumeLabel) })
+const volumeOption = (volume: number) =>
+  screen.getByRole('option', { name: new RegExp(`^${volume} `) })
+const chooseVolume = (volume: number) =>
+  fireEvent.change(volumeMenu(), { target: { value: `p1-${volume}` } })
 
 beforeEach(() => {
   query.mockReset()
@@ -116,9 +122,10 @@ describe('ProductPage', () => {
 
     await screen.findByText('p1-50')
     priceIs(3400)
-    expect(chip(50).getAttribute('aria-pressed')).toBe('true')
-    // The sold-out volume is listed, not hidden.
-    expect(screen.getByText(strings.catalogue.inStockPlate)).toBeTruthy()
+    expect(volumeMenu()).toHaveValue('p1-50')
+    // The sold-out volume is listed, not hidden — the menu says why it is not a choice.
+    expect(volumeOption(30)).toBeDisabled()
+    expect(volumeOption(30).textContent).toContain(strings.catalogue.outOfStockOption)
   })
 
   it('follows the volume the catalogue link asked for', async () => {
@@ -127,13 +134,15 @@ describe('ProductPage', () => {
 
     await screen.findByText('p1-100')
     priceIs(5400)
+    expect(volumeMenu()).toHaveValue('p1-100')
   })
 
   it('moves the price and the SKU with the chosen volume', async () => {
     mockQuery({ data: product() })
     renderPage()
 
-    fireEvent.click(await screen.findByRole('button', { name: /^100 / }))
+    await screen.findByText('p1-50')
+    chooseVolume(100)
 
     await waitFor(() => priceIs(5400))
     expect(screen.getByText('p1-100')).toBeTruthy()
@@ -144,16 +153,13 @@ describe('ProductPage', () => {
     mockQuery({ data: product() })
     renderPage()
 
-    const soldOutChip = await screen.findByRole('button', { name: /^30 / })
-    expect(soldOutChip.hasAttribute('disabled')).toBe(true)
-    // Muted is not the same as hidden: the reason is in the chip itself.
-    expect(soldOutChip.textContent).toContain(strings.catalogue.inStockPlate)
-    expect(soldOutChip.className).toContain('text-muted')
+    const soldOutOption = await screen.findByRole('option', { name: /^30 / })
+    expect(soldOutOption).toBeDisabled()
+    // Muted is not the same as hidden: the reason is in the option itself.
+    expect(soldOutOption.textContent).toContain(strings.catalogue.outOfStockOption)
 
-    fireEvent.click(soldOutChip)
-
-    // The page keeps pricing the volume that can be bought.
-    expect(chip(50).getAttribute('aria-pressed')).toBe('true')
+    // The menu still holds the volume that can be bought, and the page still prices it.
+    expect(volumeMenu()).toHaveValue('p1-50')
     await waitFor(() => priceIs(3400))
   })
 
@@ -163,10 +169,12 @@ describe('ProductPage', () => {
 
     await screen.findByRole('heading', { level: 1, name: 'Ночной ирис' })
 
-    // Two volumes, both unavailable, one sentence — it is a fact about the product now.
+    // Two volumes, both unavailable, one sentence — it is a fact about the product now, so
+    // the menu stays a list of sizes instead of repeating the reason three times.
     expect(screen.getAllByText(strings.catalogue.inStockPlate)).toHaveLength(1)
-    expect(chip(30).hasAttribute('disabled')).toBe(true)
-    expect(chip(50).hasAttribute('disabled')).toBe(true)
+    expect(volumeOption(30)).toBeDisabled()
+    expect(volumeOption(50)).toBeDisabled()
+    expect(volumeOption(30).textContent).not.toContain(strings.catalogue.outOfStockOption)
     // And the block where a decision would be made is empty of decisions: no button.
     noAddButton()
   })
@@ -195,7 +203,8 @@ describe('ProductPage', () => {
 
     expect(sku.parentElement?.textContent).toBe(`${strings.product.skuLabel}: p1-50`)
     expect(row?.textContent).not.toContain(strings.catalogue.inStockPlate)
-    expect(row?.previousElementSibling?.contains(addButton())).toBe(true)
+    // The SKU line is the last thing before the button: read it, then press.
+    expect(row?.nextElementSibling?.contains(addButton())).toBe(true)
   })
 
   it('writes the description into the block with gender and profile', async () => {
@@ -221,7 +230,7 @@ describe('ProductPage', () => {
     renderPage()
 
     const button = await screen.findByRole('button', { name: new RegExp(strings.product.add) })
-    fireEvent.click(chip(100))
+    chooseVolume(100)
     fireEvent.click(button)
 
     expect(useCartStore.getState().lines).toEqual([

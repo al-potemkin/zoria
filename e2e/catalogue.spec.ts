@@ -104,6 +104,42 @@ async function mockGateway(page: Page, options: GatewayOptions = {}) {
       return route.fulfill({ json: { ...facets, brands: many } })
     }
 
+    // The product behind a card: the quick-add panel under a hovered tile reads its sizes,
+    // their SKUs and their prices here, exactly as the product page does.
+    const asked = url.pathname.match(/^\/api\/products\/([^/]+)$/)
+    if (asked) {
+      const found = allProducts.find((item) => item.id === asked[1])
+      if (!found) {
+        return route.fulfill({
+          status: 404,
+          contentType: 'application/problem+json',
+          body: JSON.stringify({
+            title: 'Not Found',
+            detail: 'product-service has no product',
+            status: 404,
+            traceId: 'trace-catalogue-1',
+          }),
+        })
+      }
+
+      return route.fulfill({
+        json: {
+          ...found,
+          description: 'Дым, пачули и чуть ванили.',
+          scentFamilies: ['WOODY'],
+          gallery: [found.mainImage],
+          active: true,
+          variants: found.volumes.map((volumeMl) => ({
+            sku: `${found.id}-${volumeMl}`,
+            volumeMl,
+            price: found.minPrice + volumeMl,
+            active: true,
+            inStock: found.inStock,
+          })),
+        },
+      })
+    }
+
     const brands = url.searchParams.getAll('brand')
     const page0 = Number(url.searchParams.get('page') ?? '0')
     const size = Number(url.searchParams.get('size') ?? String(SIZE))
@@ -297,7 +333,7 @@ test.describe('catalogue filters', () => {
     await mockGateway(page)
   })
 
-  test('draws the photo square, the caption over two lines, volumes and money on one line', async ({
+  test('draws the photo square, the caption over two lines and the money under the name', async ({
     page,
   }) => {
     await page.goto('/catalogue')
@@ -308,22 +344,33 @@ test.describe('catalogue filters', () => {
     expect(photo).toBeTruthy()
     expect(Math.abs((photo?.width ?? 0) - (photo?.height ?? 0))).toBeLessThan(2)
 
-    // One line: the volumes it comes in, and what that costs — left and right of the same row.
-    const volumes = tile(page, 2).getByText(/30\s·\s100\s*мл/)
+    // The card names no size: sizes are chosen under the card, or on the product page.
+    await expect(tile(page, 2).getByText(/мл/)).toHaveCount(0)
+    await expect(tile(page, 1).getByText(/мл/)).toHaveCount(0)
+
+    // The money is the first line under the caption, and it starts where the caption starts.
+    const card = await tile(page, 2).boundingBox()
+    const caption = tile(page, 2).locator('p').first()
+    const captionBox = await caption.boundingBox()
     const money = tile(page, 2).getByText(fromPrice(1200))
-    const volumesBox = await volumes.boundingBox()
     const moneyBox = await money.boundingBox()
-    expect(volumesBox?.y).toBeCloseTo(moneyBox?.y ?? 0, -1)
-    expect((moneyBox?.x ?? 0) > (volumesBox?.x ?? 0)).toBe(true)
+    expect(card).not.toBeNull()
+    expect(captionBox).not.toBeNull()
+    expect(moneyBox).not.toBeNull()
+    if (!card || !captionBox || !moneyBox) return
+
+    expect(moneyBox.x - card.x).toBeLessThan(2)
+    // «Под названием», not «внизу карточки»: the gap is a line of breathing, not a column.
+    expect(moneyBox.y - (captionBox.y + captionBox.height)).toBeLessThan(14)
 
     // Two lines are allotted to the caption, so the line under it starts at the same height
     // in every tile of a row however long the name turns out to be.
-    const caption = tile(page, 1).locator('p').first()
-    await expect(caption).toContainText('Nez Noir')
-    await expect(caption).toContainText('Арома 1')
+    const first = tile(page, 1).locator('p').first()
+    await expect(first).toContainText('Nez Noir')
+    await expect(first).toContainText('Арома 1')
 
     // Brand and name are one voice: same typeface, same size, no small caps between them.
-    const type = await caption.evaluate((el) => {
+    const type = await first.evaluate((el) => {
       const read = (node: Element) => {
         const cs = getComputedStyle(node)
         return [
@@ -343,10 +390,10 @@ test.describe('catalogue filters', () => {
     // still reserves both of them.
     const lineHeight = parseFloat(type.lineHeight)
     expect(lineHeight).toBeLessThanOrEqual(23)
-    const captionHeight = (await caption.boundingBox())?.height ?? 0
+    const captionHeight = (await first.boundingBox())?.height ?? 0
     expect(captionHeight).toBeGreaterThanOrEqual(Math.round(lineHeight * 2) - 1)
     const priceY = await tile(page, 1).getByText(onePrice(1100)).boundingBox()
-    expect(priceY?.y).toBeCloseTo(moneyBox?.y ?? 0, -1)
+    expect(priceY?.y).toBeCloseTo(moneyBox.y, -1)
   })
 
   test('folds a category down to its name, and keeps the filtering above the results', async ({
@@ -636,7 +683,9 @@ test.describe('catalogue furniture', () => {
   }) => {
     await page.setViewportSize({ width: 1280, height: 950 })
     await page.goto('/catalogue')
-    const select = page.locator('select.sort-control')
+    // The page has more than one drawn select (a hovered card opens a size menu), so the sort
+    // is addressed by the name it gives itself.
+    const select = page.getByLabel('Сортировка')
     await select.evaluate((node) => {
       const el = node as HTMLSelectElement
       el.value = 'NEWEST'
@@ -673,5 +722,75 @@ test.describe('catalogue furniture', () => {
     await page.mouse.click(inside.x, inside.y)
 
     await expect(select).toHaveValue('PRICE_ASC')
+  })
+})
+
+test.describe('quick add under a card', () => {
+  test.beforeEach(async ({ page }) => {
+    await mockGateway(page)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto('/catalogue')
+    await expect(name(page, 1)).toBeVisible()
+  })
+
+  const addButton = (page: Page) => page.getByRole('button', { name: 'В корзину', exact: true })
+  const volumeMenu = (page: Page) => page.getByRole('combobox', { name: 'Объём' })
+
+  test('writes the one size as a fact on the card that has nothing to choose', async ({
+    page,
+  }) => {
+    // p-1 comes in 50 мл only, so the panel states the size instead of opening a menu.
+    await tile(page, 1).hover()
+
+    await expect(page.getByText('50 мл')).toBeVisible()
+    await expect(volumeMenu(page)).toHaveCount(0)
+    await expect(addButton(page)).toBeVisible()
+  })
+
+  test('opens the sizes and the cart button below the card, and adds what is chosen', async ({
+    page,
+  }) => {
+    // Nothing is offered while the pointer is away: a grid of cards would otherwise be a
+    // grid of buttons, and the product list would not be read as a list.
+    await expect(addButton(page)).toHaveCount(0)
+
+    const card = await tile(page, 2).boundingBox()
+    expect(card).not.toBeNull()
+    if (!card) return
+
+    await tile(page, 2).hover()
+    const menu = volumeMenu(page)
+    await expect(menu).toBeVisible()
+    // The panel belongs under the card, not over its neighbour.
+    const panel = await menu.boundingBox()
+    expect(panel).not.toBeNull()
+    if (!panel) return
+    expect(panel.y).toBeGreaterThan(card.y + card.height - 1)
+
+    await menu.selectOption({ label: '100 мл' })
+    await addButton(page).click()
+
+    // The chosen SKU is what lands in the header badge — the tile price was never involved.
+    await expect(page.getByRole('link', { name: /Корзина/ }).first()).toContainText(
+      '1 товар в корзине',
+    )
+  })
+
+  test('hides the panel when the pointer leaves the card', async ({ page }) => {
+    await tile(page, 2).hover()
+    await expect(volumeMenu(page)).toBeVisible()
+
+    await page.mouse.move(4, 4)
+    await expect(volumeMenu(page)).toBeHidden()
+  })
+
+  test('gives no panel to a card that cannot be bought', async ({ page }) => {
+    // p-7 is the out-of-stock product of the set: the card stays, the offer does not.
+    await tile(page, 7).hover()
+
+    await expect(addButton(page)).toHaveCount(0)
+    await expect(volumeMenu(page)).toHaveCount(0)
+    // The card is still a way to the product page, which explains the situation.
+    await expect(tile(page, 7)).toBeVisible()
   })
 })

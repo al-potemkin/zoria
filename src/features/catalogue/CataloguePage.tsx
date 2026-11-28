@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { FilterPanel } from '@/features/catalogue/FilterPanel'
+import { scrollbarSkin } from '@/features/catalogue/filter-styles'
 import { ActiveFilters } from '@/features/catalogue/ActiveFilters'
 import { ProductTile } from '@/features/catalogue/ProductTile'
 import { toTiles } from '@/features/catalogue/mappers'
@@ -217,7 +218,8 @@ function FilterDialog(props: React.ComponentProps<typeof FilterPanel>) {
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-5 pb-24">
+          {/* The sheet body is the phone's filter column, so it wears the same scrollbar. */}
+          <div className={`flex-1 overflow-y-auto px-5 pb-24 ${scrollbarSkin}`}>
             <FilterPanel {...props} />
           </div>
         </div>

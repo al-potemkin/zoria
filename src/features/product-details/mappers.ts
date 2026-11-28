@@ -1,3 +1,5 @@
+import type { NewCartLine } from '@/features/cart/cart-store'
+import { strings } from '@/lib/strings'
 import type { ProductDetailDto } from '@/features/product-details/api'
 
 /**
@@ -80,6 +82,13 @@ export function toProductView(product: ProductDetailDto | undefined): ProductVie
   }
 }
 
+/** A volume in the customer's words: «50 мл», or the honest «не указано». */
+export function volumeLabel(volumeMl: number | null): string {
+  return volumeMl === null
+    ? strings.common.notSpecified
+    : `${volumeMl} ${strings.catalogue.ml}`
+}
+
 /** Preselect the first available volume; if nothing is in stock, the first listed one. */
 export function defaultVariant(variants: ProductVariantView[]): ProductVariantView | null {
   return variants.find((variant) => variant.inStock) ?? variants[0] ?? null
@@ -109,6 +118,29 @@ export function resolveVariant(
 }
 
 /** A cart line needs a price and stock to make sense; a priceless variant cannot be added. */
-export function canAdd(variant: ProductVariantView | null): boolean {
+export function canAdd(variant: ProductVariantView | null): variant is ProductVariantView {
   return variant !== null && variant.inStock && variant.price !== null
+}
+
+/**
+ * The snapshot a cart line stores (AGENTS.md §7): display values only, for a variant that
+ * can actually be ordered. The product page and the catalogue's quick-add build it here, so
+ * the two can never disagree about what a line holds. Nothing priced is sent anywhere — the
+ * backend prices the order.
+ */
+export function toCartLine(
+  product: ProductView,
+  variant: ProductVariantView | null,
+): NewCartLine | null {
+  if (!variant || !variant.inStock || variant.price === null) return null
+
+  return {
+    sku: variant.sku,
+    productId: product.id,
+    name: product.name,
+    brand: product.brand,
+    volumeMl: variant.volumeMl,
+    price: variant.price,
+    image: product.images[0] ?? null,
+  }
 }

@@ -242,6 +242,78 @@ test.describe('cart', () => {
     expect(asked).toEqual([])
   })
 
+  test('states the warehouse check on one line where there is room for it', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await openCart(page, [line({ sku: 'p-1-50' })])
+
+    const hint = page.getByText('Цены и наличие проверяются на складе')
+    await expect(hint).toBeVisible()
+
+    // One line of 12 px text with its leading; a broken sentence would be about double.
+    const box = await hint.boundingBox()
+    expect(box).not.toBeNull()
+    expect(box?.height ?? 0).toBeLessThan(24)
+  })
+
+  test('keeps the row of a cart line readable: photo with its own removal, money in one voice', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    // The photograph is what the removal button is measured against, so it has to load.
+    await page.route((url) => url.hostname === 'cdn.example', (route) =>
+      route.fulfill({
+        contentType: 'image/png',
+        body: Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+          'base64',
+        ),
+      }),
+    )
+    await openCart(page, [line({ sku: 'p-1-50', quantity: 2 })])
+
+    const card = row(page, 'Écharde', '50 мл')
+    await expect(card).toBeVisible()
+
+    const image = card.locator('img')
+    const remove = card.getByRole('button', { name: 'Удалить Écharde' })
+    const unitLabel = card.getByText('Цена за штуку', { exact: true })
+    // Every price on the line is written by the one money element (`Price`): the unit price
+    // first, the sum of the line second.
+    const amounts = card.locator('span.tabular-nums')
+    await expect(amounts).toHaveCount(2)
+    const unitValue = amounts.nth(0)
+    const totalValue = amounts.nth(1)
+
+    const photo = await image.boundingBox()
+    const removal = await remove.boundingBox()
+    const label = await unitLabel.boundingBox()
+    const unit = await unitValue.boundingBox()
+    expect(photo).not.toBeNull()
+    expect(removal).not.toBeNull()
+    expect(label).not.toBeNull()
+    expect(unit).not.toBeNull()
+    if (!photo || !removal || !label || !unit) return
+
+    // «Удалить» ends the row, so it lives under the photograph that identifies the row.
+    expect(removal.y).toBeGreaterThan(photo.y + photo.height - 1)
+    expect(Math.abs(removal.x - photo.x)).toBeLessThan(8)
+    // The label and its number are one thought: they sit on one line.
+    expect(Math.abs(unit.y - label.y)).toBeLessThan(unit.height)
+
+    // The two numbers of the line speak one voice — same typeface — and the sum of the line
+    // is the louder of the two.
+    const voice = await totalValue.evaluate((el) => ({
+      family: getComputedStyle(el).fontFamily,
+      size: getComputedStyle(el).fontSize,
+    }))
+    const unitVoice = await unitValue.evaluate((el) => ({
+      family: getComputedStyle(el).fontFamily,
+      size: getComputedStyle(el).fontSize,
+    }))
+    expect(voice.family).toBe(unitVoice.family)
+    expect(parseFloat(voice.size)).toBeGreaterThan(parseFloat(unitVoice.size))
+  })
+
   test('restacks the lines on a phone without a horizontal scrollbar', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 720 })
     await openCart(page, [line({ sku: 'p-1-50', quantity: 3 }), line({ sku: 'p-2-30', productId: 'p-2', name: 'Cendre', quantity: 2 })])

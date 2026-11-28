@@ -10,9 +10,19 @@ const priceFormatter = new Intl.NumberFormat('uk-UA', {
   maximumFractionDigits: 2,
 })
 
-/** Money for display. Backend prices are authoritative; this never rounds a total. */
+/**
+ * Money for display. Backend prices are authoritative; this never rounds a total.
+ *
+ * `uk-UA` supplies the thin space between thousands and the ₴ sign, but it writes kopecks
+ * after a comma; the owner wants a dot. The separator is therefore taken from the
+ * formatter's own parts and rewritten — a `replace(/,/g, '.')` on the finished string would
+ * happily rewrite a comma that belongs to something else.
+ */
 export function formatPrice(value: number): string {
-  return priceFormatter.format(value)
+  return priceFormatter
+    .formatToParts(value)
+    .map((part) => (part.type === 'decimal' ? '.' : part.value))
+    .join('')
 }
 
 const dateFormatter = new Intl.DateTimeFormat('ru-RU', {

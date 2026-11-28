@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { MAX_QUANTITY, MIN_QUANTITY } from '@/features/cart/cart-store'
 import { strings } from '@/lib/strings'
@@ -21,7 +21,6 @@ const stepButtonClass =
  */
 export function QuantityStepper({ value, onChange }: QuantityStepperProps) {
   const [draft, setDraft] = useState<string | null>(null)
-  const hintId = useId()
   const shown = draft ?? String(value)
 
   function commit(raw: string): void {
@@ -50,7 +49,6 @@ export function QuantityStepper({ value, onChange }: QuantityStepperProps) {
           max={MAX_QUANTITY}
           inputMode="numeric"
           aria-label={strings.cart.quantity}
-          aria-describedby={hintId}
           onChange={(event) => {
             setDraft(event.target.value)
             commit(event.target.value)
@@ -68,10 +66,6 @@ export function QuantityStepper({ value, onChange }: QuantityStepperProps) {
           <Plus size={15} aria-hidden="true" />
         </button>
       </div>
-
-      <span id={hintId} className="text-[11px] text-muted">
-        {strings.cart.quantityHint}
-      </span>
     </div>
   )
 }

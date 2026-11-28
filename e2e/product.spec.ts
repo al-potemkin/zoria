@@ -128,8 +128,16 @@ const price = (value: number): RegExp =>
 
 const heading = (page: Page, name: string) =>
   page.getByRole('heading', { level: 1, name, exact: true })
-const variantChip = (page: Page, volume: number) =>
-  page.getByRole('button', { name: new RegExp(`${volume}\\s+мл`) })
+/**
+ * Volumes are a menu, not a row of buttons: one control that says which size is chosen, and
+ * the list is the platform's own. `option` elements stay in the DOM while folded, so a test
+ * can read what the menu would offer without opening it.
+ */
+const volumeMenu = (page: Page) => page.getByRole('combobox', { name: /Объём/ })
+const volumeOption = (page: Page, volume: number) =>
+  page.getByRole('option', { name: new RegExp(`${volume}\\s+мл`) })
+const chooseVolume = (page: Page, volume: number) =>
+  volumeMenu(page).selectOption({ label: `${volume} мл` })
 const addButton = (page: Page) => page.getByRole('button', { name: 'В корзину', exact: true })
 /** The price the page quotes for the chosen volume — chips no longer repeat it. */
 const shownPrice = (page: Page, value: number) =>
@@ -151,10 +159,10 @@ test.describe('product page', () => {
     // The first volume is sold out, so the preselection is the first available one.
     await expect(shownPrice(page, 3400)).toBeVisible()
     await expect(page.getByText('p-1-50', { exact: true })).toBeVisible()
-    await expect(variantChip(page, 50)).toHaveAttribute('aria-pressed', 'true')
-    // A chip names only its volume in ml; the price of the chosen volume is written once.
-    expect(await variantChip(page, 50).textContent()).toBe('50 мл')
-    expect(await variantChip(page, 100).textContent()).toBe('100 мл')
+    await expect(volumeMenu(page)).toHaveValue('p-1-50')
+    // A menu names only volumes; the price of the chosen one is written once, above it.
+    expect(await volumeOption(page, 50).textContent()).toBe('50 мл')
+    expect(await volumeOption(page, 100).textContent()).toBe('100 мл')
     await expect(shownPrice(page, 3400)).toHaveCount(1)
   })
 
@@ -173,23 +181,31 @@ test.describe('product page', () => {
     await expect(fields.getByText('Дым, пачули и чуть ванили.')).toBeVisible()
   })
 
-  test('puts the wide cart button to the right of the price it confirms', async ({
+  test('stacks money, size and action in the order the decision is made', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 })
     await mockGateway(page)
     await page.goto('/products/p-1')
 
+    const money = await shownPrice(page, 3400).boundingBox()
+    const menu = await volumeMenu(page).boundingBox()
+    const sku = await page.getByText('Артикул: p-1-50').boundingBox()
     const button = await addButton(page).boundingBox()
-    const price = await shownPrice(page, 3400).boundingBox()
+    expect(money).not.toBeNull()
+    expect(menu).not.toBeNull()
+    expect(sku).not.toBeNull()
     expect(button).not.toBeNull()
-    expect(price).not.toBeNull()
-    if (!button || !price) return
+    if (!money || !menu || !sku || !button) return
 
-    // Same line, price left, action right — and the action is wider than a word.
-    expect(Math.abs(button.y - price.y)).toBeLessThan(button.height)
-    expect(button.x).toBeGreaterThan(price.x)
+    // The price of the size, then the size, then the code, then the press — one column.
+    expect(money.y).toBeLessThan(menu.y)
+    expect(menu.y).toBeLessThan(sku.y)
+    expect(sku.y).toBeLessThan(button.y)
+    // The action is the widest thing in the block and reaches its right edge — as wide as the
+    // size menu above it, never a small word floating under a full-width control.
     expect(button.width).toBeGreaterThanOrEqual(250)
+    expect(button.width).toBeGreaterThanOrEqual(menu.width)
   })
 
   test('is reachable by clicking a tile in the catalogue', async ({ page }) => {
@@ -208,15 +224,15 @@ test.describe('product page', () => {
 
     await expect(shownPrice(page, 3400)).toBeVisible()
 
-    await variantChip(page, 100).click()
+    await chooseVolume(page, 100)
     await expect(shownPrice(page, 5400)).toBeVisible()
     await expect(page.getByText('p-1-100', { exact: true })).toBeVisible()
-    await expect(variantChip(page, 100)).toHaveAttribute('aria-pressed', 'true')
+    await expect(volumeMenu(page)).toHaveValue('p-1-100')
 
-    // The sold-out volume is listed and says why, but it is not pressable: the page keeps
+    // The sold-out volume is listed and says why, but it cannot be selected: the page keeps
     // quoting the volume that can actually be bought.
-    await expect(variantChip(page, 30)).toContainText('Нет в наличии')
-    await expect(variantChip(page, 30)).toBeDisabled()
+    await expect(volumeOption(page, 30)).toContainText('нет в наличии')
+    await expect(volumeOption(page, 30)).toBeDisabled()
     await expect(shownPrice(page, 5400)).toBeVisible()
     await expect(page.getByText('p-1-100', { exact: true })).toBeVisible()
   })
@@ -242,10 +258,11 @@ test.describe('product page', () => {
     await expect(shownPrice(page, 2100)).toHaveCount(0)
 
     // It is a fact about the product: stated once, together with the SKU — not repeated on
-    // every volume.
+    // every volume, and the menu says nothing about availability because all of it is out.
     await expect(page.getByText('Нет в наличии')).toHaveCount(1)
-    await expect(variantChip(page, 30)).toBeDisabled()
-    await expect(variantChip(page, 50)).toBeDisabled()
+    await expect(volumeOption(page, 30)).toBeDisabled()
+    await expect(volumeOption(page, 50)).toBeDisabled()
+    expect(await volumeOption(page, 30).textContent()).toBe('30 мл')
     await expect(page.getByText('Нет в наличии').locator('..')).toContainText('Артикул: p-1-30')
 
     // The cart stays empty, so the header shows no badge at all.
@@ -294,7 +311,7 @@ test.describe('product page', () => {
     await mockGateway(page)
     await page.goto('/products/p-1')
 
-    await variantChip(page, 100).click()
+    await chooseVolume(page, 100)
     await addButton(page).click()
 
     await expect(cartLink(page)).toContainText('1 товар в корзине')
