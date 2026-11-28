@@ -315,10 +315,22 @@ test.describe('authentication', () => {
     await page.goto('/cart')
     await button(page, 'Войти').click()
 
+    // The line is transient, so it is caught while it is still on screen; in a build that
+    // carries a client id nothing is shown and this simply reports false.
+    const shown = await page
+      .getByText(unavailable)
+      .waitFor({ state: 'visible', timeout: 2_000 })
+      .then(() => true)
+      .catch(() => false)
+
     const authorize = await authorizeRequest(stub)
     test.skip(authorize !== null, hasClientId)
 
-    await expect(page.getByText(unavailable)).toBeVisible()
+    expect(shown).toBe(true)
     expect(stub.seen).toHaveLength(0)
+
+    // It arrives from the bottom edge, says its piece and leaves the same way: a transient
+    // refusal must not sit on top of the shop until the customer reloads.
+    await expect(page.getByText(unavailable)).toBeHidden({ timeout: 6_000 })
   })
 })

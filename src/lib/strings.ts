@@ -121,6 +121,11 @@ export const strings = {
     },
     priceFrom: 'от',
     priceTo: 'до',
+    /** Accessible names for the two price controls: the fields and the slider handles. */
+    priceMinLabel: 'Цена от',
+    priceMaxLabel: 'Цена до',
+    searchBrand: 'Найти бренд',
+    searchBrandPlaceholder: 'Поиск',
     ml: 'мл',
     sortBy: 'Сортировка',
     sort: {
@@ -157,9 +162,11 @@ export const strings = {
     selectPhoto: 'Фото {index}',
     volumeLabel: 'Объём',
     skuLabel: 'Артикул',
-    genderLabel: 'Пол',
-    scentsLabel: 'Ароматика',
-    descriptionLabel: 'Описание',
+    // With the colon in the string, the value starts one space after the label — the same
+    // shape on every field, and nothing to remember when a new fact line is added.
+    genderLabel: 'Пол:',
+    scentsLabel: 'Ароматика:',
+    descriptionLabel: 'Описание:',
     noVariants: 'Вариантов сейчас нет',
     add: 'В корзину',
     added: 'Добавлено',

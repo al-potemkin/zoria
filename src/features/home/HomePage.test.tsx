@@ -58,6 +58,16 @@ describe('HomePage', () => {
     )
   })
 
+  it('gives the way into the catalogue the primary button, not a plain sentence', () => {
+    renderHome()
+
+    // Navigation stays a link; only its skin is the main button of the page.
+    const callToAction = screen.getByRole('link', { name: strings.home.toCatalogue })
+    expect(callToAction.className).toContain('bg-accent')
+    expect(callToAction.className).toContain('rounded-sm')
+    expect(callToAction.className).not.toContain('underline')
+  })
+
   it('shows the first four products of the default sort', async () => {
     renderHome()
 

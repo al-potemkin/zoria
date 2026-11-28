@@ -131,7 +131,7 @@ const heading = (page: Page, name: string) =>
 const variantChip = (page: Page, volume: number) =>
   page.getByRole('button', { name: new RegExp(`${volume}\\s+мл`) })
 const addButton = (page: Page) => page.getByRole('button', { name: 'В корзину', exact: true })
-/** The price the page quotes, as opposed to the one inside a volume chip. */
+/** The price the page quotes for the chosen volume — chips no longer repeat it. */
 const shownPrice = (page: Page, value: number) =>
   page.locator('main p').filter({ hasText: price(value) })
 const cartLink = (page: Page) => page.getByRole('link', { name: /Корзина/ }).first()
@@ -152,6 +152,44 @@ test.describe('product page', () => {
     await expect(shownPrice(page, 3400)).toBeVisible()
     await expect(page.getByText('p-1-50', { exact: true })).toBeVisible()
     await expect(variantChip(page, 50)).toHaveAttribute('aria-pressed', 'true')
+    // A chip names only its volume in ml; the price of the chosen volume is written once.
+    expect(await variantChip(page, 50).textContent()).toBe('50 мл')
+    expect(await variantChip(page, 100).textContent()).toBe('100 мл')
+    await expect(shownPrice(page, 3400)).toHaveCount(1)
+  })
+
+  test('keeps the description in the same block as gender and profile', async ({ page }) => {
+    await mockGateway(page)
+    await page.goto('/products/p-1')
+    // `allTextContents` does not wait: the product has to be on screen first.
+    await expect(heading(page, 'Écharde')).toBeVisible()
+
+    const fields = page.locator('main dl').first()
+    expect(await fields.locator('dt').allTextContents()).toEqual([
+      'Пол:',
+      'Ароматика:',
+      'Описание:',
+    ])
+    await expect(fields.getByText('Дым, пачули и чуть ванили.')).toBeVisible()
+  })
+
+  test('puts the wide cart button to the right of the price it confirms', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await mockGateway(page)
+    await page.goto('/products/p-1')
+
+    const button = await addButton(page).boundingBox()
+    const price = await shownPrice(page, 3400).boundingBox()
+    expect(button).not.toBeNull()
+    expect(price).not.toBeNull()
+    if (!button || !price) return
+
+    // Same line, price left, action right — and the action is wider than a word.
+    expect(Math.abs(button.y - price.y)).toBeLessThan(button.height)
+    expect(button.x).toBeGreaterThan(price.x)
+    expect(button.width).toBeGreaterThanOrEqual(250)
   })
 
   test('is reachable by clicking a tile in the catalogue', async ({ page }) => {

@@ -138,8 +138,8 @@ describe('CataloguePage', () => {
     expect(reset).toBeDisabled()
 
     // Below the groups: not inside one, and after the last of them in document order.
-    const groups = Array.from(panel.querySelectorAll('fieldset'))
-    expect(reset.closest('fieldset')).toBeNull()
+    const groups = Array.from(panel.querySelectorAll('details'))
+    expect(reset.closest('details')).toBeNull()
     const following = Node.DOCUMENT_POSITION_FOLLOWING
     expect((groups.at(-1) as HTMLElement).compareDocumentPosition(reset) & following).toBeTruthy()
 
@@ -188,9 +188,10 @@ describe('CataloguePage', () => {
     const panel = screen.getByRole('complementary', { name: strings.catalogue.filters })
     await waitFor(() => expect(within(panel).getByRole('checkbox', { name: /Maison Zoria/ })).toBeInTheDocument())
 
-    fireEvent.change(within(panel).getByRole('spinbutton', { name: '5400' }), {
-      target: { value: '7000' },
-    })
+    fireEvent.change(
+      within(panel).getByRole('textbox', { name: strings.catalogue.priceMaxLabel }),
+      { target: { value: '7000' } },
+    )
 
     // No request per keystroke — the debounce has to expire first.
     expect(queryFor('/api/products').priceMax).toBeUndefined()
@@ -231,5 +232,102 @@ describe('CataloguePage', () => {
     fireEvent.click(screen.getByRole('button', { name: strings.common.retry }))
 
     await waitFor(() => expect(api.mock.calls.length).toBeGreaterThan(2))
+  })
+
+  /** Facets with `count` brands, to exercise how long one category list may get. */
+  const facetsWithBrands = (count: number): FacetsDto => ({
+    ...facets,
+    brands: Array.from({ length: count }, (_, index) => ({
+      value: `Бренд ${index + 1}`,
+      count: 1,
+    })),
+  })
+
+  const withFacets = (next: FacetsDto) =>
+    api.mockImplementation((path: string) =>
+      Promise.resolve(path === '/api/products/filters' ? next : firstPage),
+    )
+
+  const panelOf = async (ready: RegExp = /Maison Zoria/) => {
+    renderPage()
+    const panel = screen.getByRole('complementary', { name: strings.catalogue.filters })
+    await waitFor(() => expect(within(panel).getByRole('checkbox', { name: ready })).toBeInTheDocument())
+    return panel
+  }
+
+  it('keeps every option of a long category in the list instead of cutting it at ten', async () => {
+    withFacets(facetsWithBrands(14))
+    const panel = await panelOf(/^Бренд 1\s*\(/)
+
+    const brands = within(panel).getByRole('group', { name: strings.catalogue.groups.brand })
+    // The list is clipped to ten rows and scrolled inside — so nothing here may be dropped
+    // from the DOM, or it would stop existing for a keyboard and a screen reader. (The clip
+    // itself is measured in a browser: e2e/catalogue.spec.ts.)
+    expect(within(brands).getAllByRole('checkbox')).toHaveLength(14)
+  })
+
+  it('collapses a category without hiding what was chosen inside it', async () => {
+    const panel = await panelOf()
+
+    const chosen = within(panel).getByRole('checkbox', { name: /Nez Noir/ })
+    fireEvent.click(chosen)
+    // The selection lives in the URL, so it arrives one tick later than the click.
+    await waitFor(() => expect(chosen).toBeChecked())
+
+    const brands = within(panel).getByRole('group', { name: strings.catalogue.groups.brand })
+    const disclosure = brands.closest('details') as HTMLDetailsElement
+    fireEvent.click(within(disclosure).getByText(strings.catalogue.groups.brand))
+
+    expect(disclosure.open).toBe(false)
+    // Folding must not undo the choice. (That the folded header then names the value needs a
+    // real browser: jsdom flips `open` on the element without delivering the `toggle` event
+    // React renders from — e2e/catalogue.spec.ts covers the header itself.)
+    expect(within(panel).getByRole('checkbox', { name: /Nez Noir/ })).toBeChecked()
+  })
+
+  it('searches the brand list without losing the brand already chosen', async () => {
+    const panel = await panelOf()
+
+    fireEvent.click(within(panel).getByRole('checkbox', { name: /Nez Noir/ }))
+    fireEvent.change(
+      within(panel).getByRole('searchbox', { name: strings.catalogue.searchBrand }),
+      { target: { value: 'Maison' } },
+    )
+
+    expect(within(panel).getByRole('checkbox', { name: /Maison Zoria/ })).toBeInTheDocument()
+    // A value the customer picked never disappears from under them mid-search.
+    expect(within(panel).getByRole('checkbox', { name: /Nez Noir/ })).toBeChecked()
+    // The search belongs to brands only.
+    expect(within(panel).getByRole('checkbox', { name: /Древесные/ })).toBeInTheDocument()
+  })
+
+  it('keeps letters and exponents out of the price fields', async () => {
+    const panel = await panelOf()
+    const max = within(panel).getByRole('textbox', { name: strings.catalogue.priceMaxLabel })
+
+    fireEvent.change(max, { target: { value: '54e0\u00a04' } })
+
+    expect(max).toHaveValue('5404')
+  })
+
+  it('moves the price window on the scale the backend reported', async () => {
+    const panel = await panelOf()
+    const min = within(panel).getByRole('slider', { name: strings.catalogue.priceMinLabel })
+
+    // The two ends of the handle track are the two prices this catalogue really has.
+    expect(min).toHaveValue('900')
+    expect(min).toHaveAttribute('max', '5400')
+
+    fireEvent.change(min, { target: { value: '2000' } })
+
+    await waitFor(() => expect(queryFor('/api/products').priceMin).toBe(2000), { timeout: 2000 })
+  })
+
+  it('draws no scale when the backend reports no prices to scale', async () => {
+    withFacets({ ...facets, price: {} })
+    const panel = await panelOf()
+
+    expect(within(panel).queryAllByRole('slider')).toHaveLength(0)
+    expect(within(panel).getByRole('textbox', { name: strings.catalogue.priceMinLabel })).toBeEnabled()
   })
 })

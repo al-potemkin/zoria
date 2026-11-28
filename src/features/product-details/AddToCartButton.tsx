@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { Check, ShoppingBag } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { strings } from '@/lib/strings'
@@ -11,12 +11,6 @@ type AddToCartButtonProps = {
   product: ProductView
   /** The resolved variant; `null` when the product has none, which cannot be added. */
   variant: ProductVariantView | null
-  /**
-   * One line of facts about the chosen variant (availability, SKU). It belongs to the button
-   * rather than to the page: it must sit directly under it, above the status line, so the
-   * sentence explaining a disabled button is never separated from it.
-   */
-  facts?: ReactNode
 }
 
 /**
@@ -27,7 +21,7 @@ type AddToCartButtonProps = {
  * No modal: the button confirms, the header count updates, and a refusal is announced in
  * the live region below.
  */
-export function AddToCartButton({ product, variant, facts }: AddToCartButtonProps) {
+export function AddToCartButton({ product, variant }: AddToCartButtonProps) {
   const [notice, setNotice] = useState<'idle' | 'added' | 'limit'>('idle')
 
   // The confirmation is temporary; the effect re-arms on every click and cleans up on unmount.
@@ -56,18 +50,19 @@ export function AddToCartButton({ product, variant, facts }: AddToCartButtonProp
   }
 
   return (
-    <div className="flex flex-col items-start gap-2">
+    // The wrapper owns the width and the button fills it: below `lg` it takes the whole
+    // price line, from `lg` it is a fixed 18rem pushed to the right edge — so the button is
+    // the wide control on the right, and it stays there when the line has to wrap.
+    <div className="flex w-full flex-col items-start gap-2 lg:ml-auto lg:w-72">
       <Button
         variant="primary"
         onClick={addToCart}
         disabled={!canAdd(variant)}
-        className="w-full sm:w-auto sm:min-w-56"
+        className="w-full"
       >
         {notice === 'added' ? <Check size={18} aria-hidden="true" /> : <ShoppingBag size={18} aria-hidden="true" />}
         {notice === 'added' ? strings.product.added : strings.product.add}
       </Button>
-
-      {facts}
 
       {/* One live region for both results; it reserves its height so nothing jumps. */}
       <p

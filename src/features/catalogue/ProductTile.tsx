@@ -7,7 +7,12 @@ import type { CatalogueTile } from '@/features/catalogue/mappers'
 /**
  * One product in the grid. The whole tile is the link (requirements §1) — there is no
  * button inside it, so no nested-interactive problem. `inStock=false` keeps the tile
- * linked (the product page stays reachable) but looks inactive and says «Нет в наличии».
+ * linked (the product page stays reachable) but looks inactive.
+ *
+ * The caption is one two-line block reading «Brand Name», and the line under it is always
+ * the same pair: the volumes on the left, the money on the right. «от» appears only when
+ * several volumes hide several prices; when nothing can be bought, the availability
+ * sentence takes the price's place — stated once, not twice.
  */
 export function ProductTile({ tile }: { tile: CatalogueTile }) {
   const inactive = !tile.inStock
@@ -15,43 +20,53 @@ export function ProductTile({ tile }: { tile: CatalogueTile }) {
     .replace('{name}', tile.name)
     .replace('{brand}', tile.brand)
 
+  const volumes =
+    tile.volumes.length > 0 ? `${tile.volumes.join(' · ')} ${strings.catalogue.ml}` : ''
+  const price =
+    tile.fromPrice === undefined
+      ? ''
+      : tile.volumes.length === 1
+        ? formatPrice(tile.fromPrice)
+        : `${strings.catalogue.fromPrice} ${formatPrice(tile.fromPrice)}`
+  const money = inactive ? strings.catalogue.inStockPlate : price
+
   return (
     <Link
       to={`/products/${tile.id}`}
       aria-label={`${tile.brand} ${tile.name}`.trim()}
-      className={`group flex flex-col gap-3 ${inactive ? 'text-muted' : 'text-ink'}`}
+      className={`group flex flex-col gap-2 ${inactive ? 'text-muted' : 'text-ink'}`}
     >
-      <div className="relative">
-        <ProductImage
-          src={tile.image}
-          alt={alt}
-          className={`transition-opacity ${inactive ? 'opacity-45' : 'group-hover:opacity-90'}`}
-        />
-        {inactive ? (
-          <span className="absolute top-2 left-2 bg-ivory px-2 py-1 text-[11px] tracking-wide text-muted">
-            {strings.catalogue.inStockPlate}
-          </span>
-        ) : null}
-      </div>
+      <ProductImage
+        ratio="square"
+        src={tile.image}
+        alt={alt}
+        className={`transition-opacity ${inactive ? 'opacity-45' : 'group-hover:opacity-90'}`}
+      />
 
-      <div className="flex flex-col gap-1">
+      {/*
+        Two lines are always allotted, however many the caption needs: that is what keeps the
+        volume/price line of every tile in a row at the same height. The brand and the name
+        stay separate elements so each can be addressed on its own.
+      */}
+      <p className="line-clamp-2 min-h-[3.1rem] font-serif text-lg leading-snug">
         {tile.brand ? (
-          <span className="text-[11px] uppercase tracking-[0.2em]">{tile.brand}</span>
-        ) : null}
-        <span className="font-serif text-lg leading-snug">{tile.name}</span>
-
-        {tile.volumes.length > 0 ? (
-          <span className="text-sm text-muted">
-            {tile.volumes.join(' · ')} {strings.catalogue.ml}
+          /* The margin is the typographic gap; the space is for anyone selecting the text —
+             the caption must read «brand name», not «brandname». */
+          <span className="mr-1.5 text-[11px] uppercase tracking-[0.2em] text-muted">
+            {tile.brand}
           </span>
-        ) : null}
+        ) : null}{' '}
+        <span>{tile.name}</span>
+      </p>
 
-        {tile.fromPrice !== undefined ? (
-          <span className={`text-sm ${inactive ? '' : 'text-accent'}`}>
-            {strings.catalogue.fromPrice} {formatPrice(tile.fromPrice)}
-          </span>
-        ) : null}
-      </div>
+      {volumes || money ? (
+        <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm text-muted">
+          {volumes ? <span>{volumes}</span> : null}
+          {money ? (
+            <span className={`whitespace-nowrap ${inactive ? '' : 'text-accent'}`}>{money}</span>
+          ) : null}
+        </p>
+      ) : null}
     </Link>
   )
 }

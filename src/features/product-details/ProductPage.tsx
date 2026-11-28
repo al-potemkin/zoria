@@ -74,14 +74,20 @@ export function ProductPage() {
 
         <div className="flex flex-col gap-8">
           <header className="flex flex-col">
-            {product.brand ? (
-              <p className="mb-1.5 text-[11px] uppercase tracking-[0.2em]">{product.brand}</p>
-            ) : null}
-            <h1 className="font-serif text-3xl">{product.name}</h1>
+            {/* Brand and name on one line, baseline-aligned; they wrap instead of overflowing
+                when the name is long. The «<h1>» stays the product name alone, so the page
+                keeps one unambiguous accessible heading. */}
+            <div className="flex flex-wrap items-baseline gap-x-2.5">
+              {product.brand ? (
+                <p className="text-[11px] uppercase tracking-[0.2em] text-muted">{product.brand}</p>
+              ) : null}
+              <h1 className="font-serif text-3xl">{product.name}</h1>
+            </div>
 
-            {/* One column, not a row: «Пол» above «Ароматика», labels in a left rail so the
-                values start on the same line. */}
-            <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
+            {/* One column, not a row: «Пол:» above «Ароматика:» above «Описание:», labels in a
+                left rail so the values start on the same line. The description is a fact about
+                the perfume like the other two, so it lives in the same block. */}
+            <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-2.5 gap-y-1.5 text-sm">
               <dt className="text-muted">{strings.product.genderLabel}</dt>
               <dd>{genderLabel(product.gender)}</dd>
               {product.scents.length > 0 ? (
@@ -90,56 +96,54 @@ export function ProductPage() {
                   <dd>{product.scents.map(scentLabel).join(', ')}</dd>
                 </>
               ) : null}
+              {product.description ? (
+                <>
+                  <dt className="text-muted">{strings.product.descriptionLabel}</dt>
+                  <dd className="whitespace-pre-line leading-relaxed">{product.description}</dd>
+                </>
+              ) : null}
             </dl>
           </header>
 
           <div className="flex flex-col gap-5 border-t border-sand pt-6">
-            {variant ? (
-              // The price is the one thing on the page that changes under the user's
-              // fingers, so it announces itself; focus stays on the chip they pressed.
-              <p aria-live="polite" className="font-serif text-2xl">
-                {variant.price === null ? strings.common.notSpecified : formatPrice(variant.price)}
-              </p>
-            ) : null}
-
             <VariantSelector
               variants={product.variants}
               selectedSku={variant?.sku ?? null}
               onSelect={setPickedSku}
             />
 
-            <AddToCartButton
-              product={product}
-              variant={variant}
-              // Availability on the left, SKU on the right, on the line right below the
-              // button: one place to look at before deciding, and the SKU never jumps when
-              // the availability changes because the left slot is always there.
-              facts={
-                variant ? (
-                  <div className="flex w-full flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    {variant.inStock ? (
-                      <span aria-hidden="true" />
-                    ) : (
-                      <span className="text-sm text-muted">{strings.catalogue.inStockPlate}</span>
-                    )}
-                    <p className="text-[11px] text-muted">
-                      {strings.product.skuLabel}:{' '}
-                      <span className="font-medium">{variant.sku}</span>
-                    </p>
-                  </div>
-                ) : null
-              }
-            />
-          </div>
+            {/* Price on the left, the cart button on the right — one line for the decision.
+                The chips name only a volume, so this is the only place its price is written,
+                and it is the one thing on the page that changes under the user's fingers. */}
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+              <p aria-live="polite" className="font-serif text-2xl">
+                {variant
+                  ? variant.price === null
+                    ? strings.common.notSpecified
+                    : formatPrice(variant.price)
+                  : null}
+              </p>
 
-          {product.description ? (
-            <section className="flex flex-col gap-2 border-t border-sand pt-6">
-              <h2 className="text-[11px] uppercase tracking-[0.2em] text-muted">
-                {strings.product.descriptionLabel}
-              </h2>
-              <p className="whitespace-pre-line text-base leading-relaxed">{product.description}</p>
-            </section>
-          ) : null}
+              <AddToCartButton product={product} variant={variant} />
+            </div>
+
+            {/* Availability on the left, SKU on the right, on the line right below the button:
+                one place to look at before deciding, and the SKU never jumps when the
+                availability changes because the left slot is always there. */}
+            {variant ? (
+              <div className="flex w-full flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                {variant.inStock ? (
+                  <span aria-hidden="true" />
+                ) : (
+                  <span className="text-sm text-muted">{strings.catalogue.inStockPlate}</span>
+                )}
+                <p className="text-[11px] text-muted">
+                  {strings.product.skuLabel}:{' '}
+                  <span className="font-medium">{variant.sku}</span>
+                </p>
+              </div>
+            ) : null}
+          </div>
         </div>
       </div>
     </Page>

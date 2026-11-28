@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { Page } from '@/components/layout/Page'
 import { ErrorState } from '@/components/ui/ErrorState'
+import { buttonClass } from '@/components/ui/button-styles'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { ProductTile } from '@/features/catalogue/ProductTile'
 import { toTiles } from '@/features/catalogue/mappers'
@@ -27,24 +28,23 @@ export function HomePage() {
       <section className="max-w-3xl">
         <p className="text-xs uppercase tracking-[0.3em] text-muted">{strings.home.heroKicker}</p>
 
-        <h1 className="mt-5 text-5xl">
+        <h1 className="mt-3 text-5xl">
           {strings.brand.name}
-          <span className="mt-3 block text-3xl italic text-muted sm:text-4xl">
+          <span className="mt-2 block text-3xl italic text-muted sm:text-4xl">
             {strings.brand.tagline}
           </span>
         </h1>
 
-        <p className="mt-6 max-w-xl text-muted">{strings.home.heroText}</p>
+        <p className="mt-4 max-w-xl text-muted">{strings.home.heroText}</p>
 
-        <Link
-          to="/catalogue"
-          className="mt-10 inline-flex min-h-11 items-center text-sm text-accent underline underline-offset-4"
-        >
+        {/* The one call to action on the page gets the primary button treatment; a bare
+            underlined link read as another sentence rather than as the next step. */}
+        <Link to="/catalogue" className={buttonClass('primary', 'mt-6 px-8')}>
           {strings.home.toCatalogue}
         </Link>
       </section>
 
-      <section className="mt-16 md:mt-24" aria-labelledby="home-products">
+      <section className="mt-12 md:mt-16" aria-labelledby="home-products">
         <h2 id="home-products" className="text-2xl">
           {strings.home.productsTitle}
         </h2>

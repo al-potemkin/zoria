@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
+import { NoticeBar } from '@/components/ui/NoticeBar'
 import { authConfig } from '@/lib/auth/config'
 import { AuthContext, type AuthStatus, type AuthValue } from '@/lib/auth/context'
 import { createAuthSession, type AuthSession } from '@/lib/auth/keycloak'
@@ -26,7 +27,11 @@ export function AuthProvider({
   const location = useLocation()
   const [status, setStatus] = useState<AuthStatus>(session ? 'checking' : 'ready')
   const [user, setUser] = useState<AuthUser | null>(null)
-  const [failedPath, setFailedPath] = useState<string | null>(null)
+  /**
+   * Which page could not start a sign-in. `at` only counts attempts: a second failed click
+   * remounts the notice, so its animation and its four seconds start over.
+   */
+  const [failure, setFailure] = useState<{ path: string; at: number } | null>(null)
   const lastUserId = useRef<string | null>(null)
 
   /** Cached server data belongs to one customer: another's order history must not show. */
@@ -60,42 +65,48 @@ export function AuthProvider({
   }, [session, syncUser])
 
   /**
-   * Which page could not start a sign-in. Comparing it with the live location is what
-   * dismisses the notice: moving around the shop clears it without a second render.
+   * Comparing the path with the live location is what dismisses the notice: moving around
+   * the shop clears it without a second render.
    */
-  const failed = failedPath === location.pathname
+  const failed = failure?.path === location.pathname
   const page = `${location.pathname}${location.search}`
+
+  const fail = useCallback((): void => {
+    setFailure((current) => ({ path: location.pathname, at: (current?.at ?? 0) + 1 }))
+  }, [location.pathname])
+
+  const clearFailure = useCallback((): void => setFailure(null), [])
 
   const open = useCallback(
     (start: (redirectUri: string) => Promise<void>, returnTo: string): void => {
-      setFailedPath(null)
+      setFailure(null)
       // The call navigates to Keycloak; it only rejects when the browser cannot start it.
-      void start(sameOriginUrl(returnTo)).catch(() => setFailedPath(location.pathname))
+      void start(sameOriginUrl(returnTo)).catch(fail)
     },
-    [location.pathname],
+    [fail],
   )
 
   const signIn = useCallback(
     (returnTo = page): void => {
       if (!session) {
         // No client id configured: say so instead of a button that does nothing.
-        setFailedPath(location.pathname)
+        fail()
         return
       }
       open(session.signIn, returnTo)
     },
-    [open, page, session, location.pathname],
+    [fail, open, page, session],
   )
 
   const signUp = useCallback(
     (returnTo = page): void => {
       if (!session) {
-        setFailedPath(location.pathname)
+        fail()
         return
       }
       open(session.signUp, returnTo)
     },
-    [open, page, session, location.pathname],
+    [fail, open, page, session],
   )
 
   const signOut = useCallback((): void => {
@@ -126,13 +137,13 @@ export function AuthProvider({
     <AuthContext.Provider value={value}>
       {children}
 
-      {failed ? (
-        <p
-          role="status"
-          className="fixed inset-x-0 bottom-0 z-30 bg-ink px-5 py-3 text-center text-sm text-ivory"
-        >
-          {strings.auth.unavailable}
-        </p>
+      {failed && failure ? (
+        <NoticeBar
+          // A new attempt must replay the animation, so each attempt gets a fresh node.
+          key={failure.at}
+          text={strings.auth.unavailable}
+          onDone={clearFailure}
+        />
       ) : null}
     </AuthContext.Provider>
   )

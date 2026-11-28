@@ -60,10 +60,21 @@ type GatewayOptions = {
   failWith?: { status: number; body?: unknown }
   /** Force the "nothing matched" case. */
   empty?: boolean
+  /** Answer the facets with this many brand values instead of the two. */
+  brandCount?: number
 }
 
 /** The catalogue part of the gateway: two endpoints, real pagination, real filtering. */
+/** The CDN is not the gateway: a 1×1 PNG puts the tiles in their loaded state, so the shape
+ * of a photograph is something a test can measure. */
+const PNG_1X1 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+
 async function mockGateway(page: Page, options: GatewayOptions = {}) {
+  await page.route((url) => url.hostname === 'cdn.example', (route) =>
+    route.fulfill({ contentType: 'image/png', body: Buffer.from(PNG_1X1, 'base64') }),
+  )
+
   await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
     if (options.delayMs) await new Promise((resolve) => setTimeout(resolve, options.delayMs))
 
@@ -84,7 +95,13 @@ async function mockGateway(page: Page, options: GatewayOptions = {}) {
     const url = new URL(route.request().url())
 
     if (url.pathname === '/api/products/filters') {
-      return route.fulfill({ json: facets })
+      const many = options.brandCount
+        ? Array.from({ length: options.brandCount }, (_, index) => ({
+            value: `Бренд ${index + 1}`,
+            count: 1,
+          }))
+        : facets.brands
+      return route.fulfill({ json: { ...facets, brands: many } })
     }
 
     const brands = url.searchParams.getAll('brand')
@@ -114,8 +131,9 @@ async function mockGateway(page: Page, options: GatewayOptions = {}) {
 }
 
 /** `Intl.NumberFormat` (uk-UA) groups thousands with a non-breaking space. */
-const fromPrice = (value: number) =>
-  new RegExp(`от\\s${value.toLocaleString('uk-UA').replace(/[\u00a0\u202f]/g, '\\s')}`)
+const grouped = (value: number) => value.toLocaleString('uk-UA').replace(/[\u00a0\u202f]/g, '\\s')
+const fromPrice = (value: number) => new RegExp(`от\\s${grouped(value)}`)
+const onePrice = (value: number) => new RegExp(grouped(value))
 
 test.describe('catalogue', () => {
   test.beforeEach(async ({ page }) => {
@@ -145,7 +163,12 @@ test.describe('catalogue', () => {
     await expect(reset).toBeVisible()
     await expect(reset).toBeDisabled()
 
-    await expect(page.getByText(fromPrice(1100))).toBeVisible()
+    // One variant: the product has that one price, so «от» would be a hedge about a number
+    // that is already exact. The mock gives odd ids a single volume.
+    await expect(tile(page, 1).getByText(onePrice(1100))).toBeVisible()
+    await expect(tile(page, 1)).not.toContainText(/от\s/)
+    // Several variants: only the cheapest is known before the customer opens the product.
+    await expect(tile(page, 2).getByText(fromPrice(1200))).toBeVisible()
     // inStock=false: the product stays in the grid and is marked as unavailable.
     await expect(tile(page, 7)).toContainText('Нет в наличии')
 
@@ -260,6 +283,124 @@ test.describe('catalogue', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Каталог' })).toBeVisible()
 
     await expect(name(page, 1)).toBeVisible({ timeout: 10_000 })
+  })
+})
+
+test.describe('catalogue filters', () => {
+  test.beforeEach(async ({ page }) => {
+    await mockGateway(page)
+  })
+
+  test('draws the photo square, the caption over two lines, volumes and money on one line', async ({
+    page,
+  }) => {
+    await page.goto('/catalogue')
+    await expect(name(page, 1)).toBeVisible()
+
+    // A perfume photo is a square here: a rectangular box would cut the flacon.
+    const photo = await tile(page, 2).locator('img').boundingBox()
+    expect(photo).toBeTruthy()
+    expect(Math.abs((photo?.width ?? 0) - (photo?.height ?? 0))).toBeLessThan(2)
+
+    // One line: the volumes it comes in, and what that costs — left and right of the same row.
+    const volumes = tile(page, 2).getByText(/30\s·\s100\s*мл/)
+    const money = tile(page, 2).getByText(fromPrice(1200))
+    const volumesBox = await volumes.boundingBox()
+    const moneyBox = await money.boundingBox()
+    expect(volumesBox?.y).toBeCloseTo(moneyBox?.y ?? 0, -1)
+    expect((moneyBox?.x ?? 0) > (volumesBox?.x ?? 0)).toBe(true)
+
+    // Two lines are allotted to the caption, so the line under it starts at the same height
+    // in every tile of a row however long the name turns out to be.
+    const caption = tile(page, 1).locator('p').first()
+    await expect(caption).toContainText('Nez Noir')
+    await expect(caption).toContainText('Арома 1')
+    const captionHeight = (await caption.boundingBox())?.height ?? 0
+    expect(captionHeight).toBeGreaterThanOrEqual(44)
+    const priceY = await tile(page, 1).getByText(onePrice(1100)).boundingBox()
+    expect(priceY?.y).toBeCloseTo(moneyBox?.y ?? 0, -1)
+  })
+
+  test('collapses a category, and a folded one still says what it filters by', async ({ page }) => {
+    await page.goto('/catalogue')
+    const brands = page.getByRole('group', { name: 'Бренд' })
+    await expect(brands.getByRole('checkbox', { name: /Nez Noir/ })).toBeVisible()
+
+    await brands.getByRole('checkbox', { name: /Nez Noir/ }).click()
+    // p-2 is the other brand: its disappearance is the proof the grid re-asked and answered.
+    await expect(name(page, 2)).toHaveCount(0)
+
+    await brands.locator('summary').click()
+    // Folded: the list is away, but the reason the grid changed stays on the header.
+    await expect(brands.getByRole('checkbox', { name: /Nez Noir/ })).toBeHidden()
+    await expect(brands.locator('summary')).toContainText('Nez Noir')
+    // The filter itself is untouched by folding.
+    await expect(name(page, 1)).toBeVisible()
+    await expect(name(page, 3)).toBeVisible()
+
+    await brands.locator('summary').click()
+    await expect(brands.getByRole('checkbox', { name: /Nez Noir/ })).toBeChecked()
+  })
+
+  test('searches the brand list without touching the other categories', async ({ page }) => {
+    await page.goto('/catalogue')
+
+    await page.getByRole('searchbox', { name: 'Найти бренд' }).fill('Nez')
+
+    await expect(page.getByRole('checkbox', { name: /^Nez Noir/ })).toBeVisible()
+    await expect(page.getByRole('checkbox', { name: /^Maison/ })).toBeHidden()
+    // The search belongs to brands only.
+    await expect(page.getByRole('checkbox', { name: /Женские/ })).toBeVisible()
+
+    await page.getByRole('checkbox', { name: /^Nez Noir/ }).click()
+    await expect(page).toHaveURL(/brand=Nez/)
+  })
+
+  test('keeps a long category at ten rows and lets the rest be scrolled to', async ({ page }) => {
+    await mockGateway(page, { brandCount: 14 })
+    await page.goto('/catalogue')
+
+    const brands = page.getByRole('group', { name: 'Бренд' })
+    await expect(brands.getByRole('checkbox', { name: /^Бренд 10\s*\(/ })).toBeInViewport()
+    // The eleventh exists but is out of view: the list is clipped, not shortened.
+    const eleventh = brands.getByRole('checkbox', { name: /^Бренд 11\s*\(/ })
+    await expect(eleventh).not.toBeInViewport()
+
+    await eleventh.scrollIntoViewIfNeeded()
+    await expect(eleventh).toBeInViewport()
+    await eleventh.click()
+    await expect(eleventh).toBeChecked()
+  })
+
+  test('asks for a price in digits and moves it on the scale the backend reported', async ({
+    page,
+  }) => {
+    await page.goto('/catalogue')
+
+    const min = page.getByRole('textbox', { name: 'Цена от' })
+    const max = page.getByRole('textbox', { name: 'Цена до' })
+    await expect(min).toHaveAttribute('inputmode', 'numeric')
+    // A field with steppers can be changed by a wheel accident next to it; there are none.
+    await expect(page.getByRole('spinbutton')).toHaveCount(0)
+
+    await min.fill('1500')
+    // Whatever the customer pastes in, only digits reach the query.
+    await max.fill('3\u00a02e00')
+    await expect(max).toHaveValue('3200')
+    await expect(page).toHaveURL(/priceMin=1500/)
+    await expect(page).toHaveURL(/priceMax=3200/)
+
+    // The two handles live on the prices this catalogue actually has.
+    const lower = page.getByRole('slider', { name: 'Цена от' })
+    await expect(lower).toHaveAttribute('min', '900')
+    await expect(lower).toHaveAttribute('max', '5400')
+    // and they are drawn where the fields say the window is.
+    await expect(lower).toHaveValue('1500')
+
+    await lower.fill('2400')
+    await expect(page).toHaveURL(/priceMin=2400/)
+    // The fields follow the handle: one state, two ways to set it.
+    await expect(min).toHaveValue('2400')
   })
 })
 

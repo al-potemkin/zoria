@@ -64,10 +64,10 @@ function renderPage(route = '/products/p-1') {
 /** `Intl` groups thousands with a non-breaking space, so plain `getByText` would miss it. */
 const amount = (value: number) => textIs(formatPrice(value))
 /**
- * The F4 invariant: the chosen volume is quoted twice — as the page price and on its own
- * chip — while every other volume is quoted once, on its chip only.
+ * The chosen volume is quoted once, as the page price. A chip names its volume in ml only,
+ * so a price appearing twice would mean the page contradicts itself somewhere.
  */
-const priceIs = (value: number) => expect(screen.getAllByText(amount(value))).toHaveLength(2)
+const priceIs = (value: number) => expect(screen.getAllByText(amount(value))).toHaveLength(1)
 const addButton = () => screen.getByRole('button', { name: new RegExp(strings.product.add) })
 const chip = (volume: number) => screen.getByRole('button', { name: new RegExp(`^${volume} `) })
 
@@ -167,7 +167,7 @@ describe('ProductPage', () => {
     expect(addButton().hasAttribute('disabled')).toBe(true)
   })
 
-  it('puts the sold-out notice and the SKU on the same line below the cart button', async () => {
+  it('puts the sold-out notice and the SKU on one line under the cart button', async () => {
     mockQuery({ data: product({ variants: [soldOut, { ...fifty, inStock: false }] }) })
     renderPage()
 
@@ -175,8 +175,8 @@ describe('ProductPage', () => {
     const line = notice.parentElement
 
     expect(line?.textContent).toContain(`${strings.product.skuLabel}: p1-30`)
-    // The button is the anchor: the line comes right after it.
-    expect(line?.previousElementSibling).toBe(addButton())
+    // The line belongs to the block that carries the cart button, so it reads as its caption.
+    expect(line?.previousElementSibling?.contains(addButton())).toBe(true)
   })
 
   it('keeps the SKU on that line when something is in stock, without a notice', async () => {
@@ -188,7 +188,25 @@ describe('ProductPage', () => {
 
     expect(sku.parentElement?.textContent).toBe(`${strings.product.skuLabel}: p1-50`)
     expect(row?.textContent).not.toContain(strings.catalogue.inStockPlate)
-    expect(row?.previousElementSibling).toBe(addButton())
+    expect(row?.previousElementSibling?.contains(addButton())).toBe(true)
+  })
+
+  it('writes the description into the block with gender and profile', async () => {
+    mockQuery({ data: product() })
+    renderPage()
+
+    const fields = await screen.findByText('Унисекс')
+    const list = fields.closest('dl')
+
+    // One block, one shape: three labelled facts, the description among them.
+    expect([...(list?.querySelectorAll('dt') ?? [])].map((dt) => dt.textContent)).toEqual([
+      'Пол:',
+      'Ароматика:',
+      'Описание:',
+    ])
+    expect(list?.textContent).toContain('Ирис, фиалка, немного ветивера.')
+    // Labels form the left rail of the same grid, so the values start on one line.
+    expect(list?.className).toContain('grid-cols-[auto_1fr]')
   })
 
   it('adds the selected variant to the cart, keyed by its SKU', async () => {

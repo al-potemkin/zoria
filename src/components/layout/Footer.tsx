@@ -1,28 +1,21 @@
-import { NavLink } from 'react-router'
 import { strings } from '@/lib/strings'
 
+/**
+ * The header already carries the brand, the navigation and the tagline, so repeating them
+ * at the bottom of every page is noise. The footer is one quiet centred line: brand, year.
+ */
 export function Footer() {
+  const year = new Date().getFullYear()
+
   return (
     <footer className="mt-auto border-t border-sand">
-      <div className="mx-auto flex w-full max-w-page flex-col gap-6 px-5 py-10 sm:px-8 md:flex-row md:items-end md:justify-between">
-        <div>
-          <p className="font-serif text-xl tracking-[0.25em] text-ink">{strings.brand.name}</p>
-          <p className="mt-1 text-sm text-muted">{strings.brand.tagline}</p>
-          <p className="mt-3 text-xs text-muted">{strings.footer.rights}</p>
-        </div>
-
-        <nav aria-label={strings.nav.catalogue} className="flex flex-wrap gap-x-8 gap-y-2">
-          <NavLink to="/catalogue" className="text-sm text-muted transition-colors hover:text-accent">
-            {strings.nav.catalogue}
-          </NavLink>
-          <NavLink to="/cart" className="text-sm text-muted transition-colors hover:text-accent">
-            {strings.nav.cart}
-          </NavLink>
-          <NavLink to="/account" className="text-sm text-muted transition-colors hover:text-accent">
-            {strings.nav.account}
-          </NavLink>
-        </nav>
-      </div>
+      <p className="mx-auto flex w-full max-w-page items-center justify-center px-5 py-8 text-[11px] uppercase tracking-[0.2em] text-muted sm:px-8">
+        <span>{strings.brand.name}</span>
+        {/* A real space either side of the dot: `gap` is visual only, and text selection and
+            screen readers need characters. The dot itself says nothing, so it is hidden. */}
+        <span aria-hidden="true">{' · '}</span>
+        <span>{year}</span>
+      </p>
     </footer>
   )
 }

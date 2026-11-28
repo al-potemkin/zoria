@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { Check } from 'lucide-react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
+import { Check, ChevronDown, Search } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { genderLabel, scentLabel } from '@/lib/labels'
+import { formatPrice } from '@/lib/format'
 import { strings } from '@/lib/strings'
 import type { CatalogueFilters, FacetsDto } from '@/features/catalogue/filters'
 
@@ -19,10 +20,22 @@ type FilterPanelProps = {
 const PRICE_DEBOUNCE_MS = 300
 
 /**
+ * Ten option rows are all the height a group may take; the rest is reached by scrolling
+ * inside the group. 44 px is one row (the touch target), so the numbers here are the row
+ * count and the row height — nothing else.
+ */
+const visibleOptions = 10
+const optionRowRem = 2.75
+const optionsMaxHeight = `${visibleOptions * optionRowRem}rem`
+
+/**
  * Filters are rendered from `GET /api/products/filters` — brands, values and counts come
  * from the backend, never computed here. A value with count 0 stays visible and
  * selectable, just muted. The frontend only sends the selection; the combination logic
  * (OR inside a filter, AND between filters) belongs to the backend.
+ *
+ * Every category is a native `<details>`: the customer can fold what they do not need, and
+ * the disclosure, its keyboard and its announcement come from the platform, not from us.
  */
 export function FilterPanel({
   filters,
@@ -33,13 +46,31 @@ export function FilterPanel({
   onChange,
   onReset,
 }: FilterPanelProps) {
+  /** Brand search is a display filter only: the URL keeps whatever is actually selected. */
+  const [brandQuery, setBrandQuery] = useState('')
+
+  const brands = facetValues(facets?.brands)
+  const query = brandQuery.trim().toLowerCase()
+  const visibleBrands = brands.filter(
+    ({ value }) => query === '' || value.toLowerCase().includes(query) || filters.brand.includes(value),
+  )
+
   return (
     <div className="flex flex-col">
-      <Group title={strings.catalogue.groups.brand}>
+      <Group
+        title={strings.catalogue.groups.brand}
+        chosen={filters.brand}
+        query={brandQuery}
+        onQueryChange={setBrandQuery}
+        placeholder={strings.catalogue.searchBrandPlaceholder}
+        searchLabel={strings.catalogue.searchBrand}
+      >
         {isLoading ? (
           <LoadingOptions />
+        ) : visibleBrands.length === 0 ? (
+          <p className="py-3 text-sm text-muted">{strings.catalogue.empty}</p>
         ) : (
-          facetValues(facets?.brands).map((facet) => (
+          visibleBrands.map((facet) => (
             <Option
               key={facet.value}
               label={facet.value}
@@ -51,7 +82,10 @@ export function FilterPanel({
         )}
       </Group>
 
-      <Group title={strings.catalogue.groups.scent}>
+      <Group
+        title={strings.catalogue.groups.scent}
+        chosen={filters.scent.map(scentLabel)}
+      >
         {isLoading ? (
           <LoadingOptions />
         ) : (
@@ -67,7 +101,10 @@ export function FilterPanel({
         )}
       </Group>
 
-      <Group title={strings.catalogue.groups.gender}>
+      <Group
+        title={strings.catalogue.groups.gender}
+        chosen={filters.gender.map(genderLabel)}
+      >
         {isLoading ? (
           <LoadingOptions />
         ) : (
@@ -83,7 +120,10 @@ export function FilterPanel({
         )}
       </Group>
 
-      <Group title={strings.catalogue.groups.volume}>
+      <Group
+        title={strings.catalogue.groups.volume}
+        chosen={filters.volume.map((value) => `${value} ${strings.catalogue.ml}`)}
+      >
         {isLoading ? (
           <LoadingOptions />
         ) : (
@@ -99,14 +139,15 @@ export function FilterPanel({
         )}
       </Group>
 
-      <PriceGroup
-        filters={filters}
-        bounds={facets?.price}
-        onChange={onChange}
-      />
+      <Group title={strings.catalogue.groups.price}>
+        <PriceGroup filters={filters} bounds={facets?.price} onChange={onChange} />
+      </Group>
 
-      <Group title={strings.catalogue.groups.inStock} dense>
-        <AvailabilityOption
+      <Group
+        title={strings.catalogue.groups.inStock}
+        chosen={filters.inStock ? [strings.catalogue.groups.inStock] : []}
+      >
+        <Option
           label={strings.catalogue.groups.inStock}
           count={facets?.inStockCount}
           checked={filters.inStock}
@@ -145,24 +186,101 @@ function facetValues<T>(
   )
 }
 
+/**
+ * One category: a hairline, the title as the control that folds it, and a list of options
+ * under it that never grows past ten rows. The title keeps the group's semantics — the
+ * options name it as their group — while being the thing the customer presses. When a folded
+ * category is part of what is filtering the grid, its chosen values stay on the header:
+ * folding must not hide the reason the catalogue changed.
+ */
 function Group({
   title,
+  chosen = [],
   children,
-  dense = false,
+  query,
+  onQueryChange,
+  placeholder,
+  searchLabel,
 }: {
   title: string
+  /** What this category currently filters by, in the words the list itself uses. */
+  chosen?: string[]
   children: ReactNode
-  /** One-control groups (availability) sit tighter under their heading than value lists. */
-  dense?: boolean
+  /** Present only where a list can outgrow ten rows: brands. */
+  query?: string
+  onQueryChange?: (value: string) => void
+  placeholder?: string
+  searchLabel?: string
 }) {
+  const [open, setOpen] = useState(true)
+  const titleId = useId()
+
   return (
-    <fieldset className={`border-t border-sand ${dense ? 'pb-4 pt-3' : 'py-5'}`}>
-      <legend className="text-[11px] uppercase tracking-[0.2em] text-muted">{title}</legend>
-      <div className={`flex flex-col ${dense ? 'mt-0' : 'mt-2'}`}>{children}</div>
-    </fieldset>
+    <details
+      className="border-t border-sand"
+      aria-labelledby={titleId}
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary className="flex min-h-11 cursor-pointer list-none select-none items-center gap-2 pt-3 pb-1 text-[11px] uppercase tracking-[0.2em] text-muted [&::-webkit-details-marker]:hidden">
+        <span id={titleId} className="shrink-0">
+          {title}
+        </span>
+        {open || chosen.length === 0 ? (
+          <span aria-hidden="true" className="min-w-0 flex-1" />
+        ) : (
+          <span className="min-w-0 flex-1 truncate text-right tracking-normal text-accent">
+            {chosen.join(' · ')}
+          </span>
+        )}
+        <ChevronDown
+          size={14}
+          aria-hidden="true"
+          className={`shrink-0 transition-transform duration-200 motion-reduce:transition-none ${
+            open ? 'rotate-180' : ''
+          }`}
+        />
+      </summary>
+
+      {onQueryChange ? (
+        <div className="relative">
+          <Search
+            size={14}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+          />
+          <input
+            type="search"
+            value={query ?? ''}
+            onChange={(event) => onQueryChange(event.target.value)}
+            placeholder={placeholder}
+            aria-label={searchLabel}
+            className="min-h-11 w-full border border-sand bg-ivory py-1 pl-9 pr-3 text-sm text-ink placeholder:text-muted focus:outline-2 focus:outline-offset-2 focus:outline-accent"
+          />
+        </div>
+      ) : null}
+
+      {/*
+        `<details>` is the group and carries its name; this box only clips the list to ten
+        rows and gives itself a little horizontal room so the focus ring of the first control
+        is never cut off by the clip.
+      */}
+      <div
+        className="-mx-1.5 mt-1 overflow-y-auto overscroll-contain px-1.5 pb-4"
+        style={{ maxHeight: optionsMaxHeight }}
+      >
+        <div className="flex flex-col">{children}</div>
+      </div>
+    </details>
   )
 }
 
+/**
+ * The one checkbox of the catalogue — the design the availability control introduced: a
+ * hairline square that fills with the accent and takes an ivory tick. It stays a real
+ * checkbox: keyboard, focus ring, accessible name and the whole line as the target are
+ * native, only the paint is replaced, which is why the tick is `pointer-events-none`.
+ */
 function Option({
   label,
   count,
@@ -178,46 +296,10 @@ function Option({
   const zero = count === 0
   return (
     <label
-      className={`flex min-h-11 cursor-pointer items-center gap-3 text-sm ${
+      className={`flex min-h-11 cursor-pointer items-center gap-2.5 text-sm ${
         zero ? 'text-muted opacity-70' : 'text-ink'
       }`}
     >
-      <input type="checkbox" checked={checked} onChange={onChange} className="size-4 accent-accent" />
-      <span>{label}</span>
-      {count !== undefined ? <span className="text-muted">({count})</span> : null}
-    </label>
-  )
-}
-
-function LoadingOptions() {
-  return (
-    <div className="flex flex-col gap-3 py-2">
-      {Array.from({ length: 3 }, (_, index) => (
-        <Skeleton key={index} className="h-3 w-2/3" />
-      ))}
-    </div>
-  )
-}
-
-/**
- * The availability control, drawn instead of left to the browser default: a hairline square
- * that fills with the accent and an ivory tick when checked. It stays a real checkbox —
- * keyboard, focus ring and accessible name are native, and the whole line is the target —
- * only its paint is replaced, which is why the tick is `pointer-events-none`.
- */
-function AvailabilityOption({
-  label,
-  count,
-  checked,
-  onChange,
-}: {
-  label: string
-  count: number | undefined
-  checked: boolean
-  onChange: () => void
-}) {
-  return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-ink">
       <span className="relative inline-flex size-5 shrink-0 items-center justify-center">
         <input
           type="checkbox"
@@ -238,18 +320,43 @@ function AvailabilityOption({
   )
 }
 
+function LoadingOptions() {
+  return (
+    <div className="flex flex-col gap-3 py-2">
+      {Array.from({ length: 3 }, (_, index) => (
+        <Skeleton key={index} className="h-3 w-2/3" />
+      ))}
+    </div>
+  )
+}
+
 type PriceInput = { min: string; max: string }
 
 const priceText = (value: number | undefined): string => (value === undefined ? '' : String(value))
+
+const clamp = (value: number, low: number, high: number): number =>
+  Math.min(Math.max(value, low), high)
+
+/** Only digits are kept: the fields have no steppers and cannot hold "12e5" or "3 400,". */
+const digitsOnly = (value: string): string => value.replace(/\D/g, '')
 
 function parsePrice(value: string): number | undefined {
   const parsed = Number(value.trim())
   return value.trim() === '' || !Number.isFinite(parsed) || parsed < 0 ? undefined : parsed
 }
 
+const knownBound = (value: number | undefined): value is number =>
+  typeof value === 'number' && Number.isFinite(value)
+
 /**
- * The bounds shown as placeholders are the backend's current `price.min` / `price.max`.
- * Typing is debounced: nobody wants a request per keystroke.
+ * Price has two entrances to one state, so both stay in step: two fields for an exact value
+ * and a two-handled slider for the rough one.
+ *
+ * The slider is drawn on the backend's `price.min`/`price.max` — those are the prices the
+ * catalogue actually has, and inventing a scale would promise a range that may not exist, so
+ * without both bounds the fields stay alone. The handles are two real `input[type=range]`
+ * stacked on a drawn track: their keyboard, focus and announcements are native, only the
+ * paint is ours. Typing and dragging share one debounce — nobody wants a request per key.
  */
 function PriceGroup({
   filters,
@@ -286,31 +393,102 @@ function PriceGroup({
     return () => clearTimeout(timer)
   }, [nextMin, nextMax, filters.priceMin, filters.priceMax, onChange])
 
-  const field = (key: keyof PriceInput, placeholder: string) => (
+  const field = (
+    key: keyof PriceInput,
+    label: string,
+    placeholder: string | undefined,
+  ) => (
     <input
-      type="number"
+      type="text"
       inputMode="numeric"
-      min={0}
       value={input[key]}
       placeholder={placeholder}
-      aria-label={placeholder}
-      onChange={(event) => setInput((current) => ({ ...current, [key]: event.target.value }))}
+      aria-label={label}
+      onChange={(event) =>
+        setInput((current) => ({ ...current, [key]: digitsOnly(event.target.value) }))
+      }
       className="min-h-11 w-full min-w-0 border border-sand bg-ivory px-3 text-sm text-ink placeholder:text-muted focus:outline-2 focus:outline-offset-2 focus:outline-accent"
     />
   )
 
+  const scaleLow = knownBound(bounds?.min) ? bounds.min : undefined
+  const scaleHigh = knownBound(bounds?.max) ? bounds.max : undefined
+
+  const fields = (
+    <div className="flex items-center gap-2">
+      {field(
+        'min',
+        strings.catalogue.priceMinLabel,
+        knownBound(bounds?.min) ? String(bounds.min) : undefined,
+      )}
+      <span aria-hidden="true" className="text-muted">
+        —
+      </span>
+      {field(
+        'max',
+        strings.catalogue.priceMaxLabel,
+        knownBound(bounds?.max) ? String(bounds.max) : undefined,
+      )}
+    </div>
+  )
+
+  // A scale needs both ends from the backend; without them the two fields are the whole
+  // control (and `min`/`max` of a real range would be invented data).
+  if (scaleLow === undefined || scaleHigh === undefined || scaleHigh <= scaleLow) return fields
+
+  const typedMin = parsePrice(input.min) ?? scaleLow
+  const typedMax = parsePrice(input.max) ?? scaleHigh
+  // Whatever was typed, the handles are drawn as a sane interval on the real scale.
+  const handleMin = clamp(Math.min(typedMin, typedMax), scaleLow, scaleHigh)
+  const handleMax = clamp(Math.max(typedMin, typedMax), scaleLow, scaleHigh)
+  const span = scaleHigh - scaleLow
+  const filledLeft = ((handleMin - scaleLow) / span) * 100
+  const filledRight = ((scaleHigh - handleMax) / span) * 100
+
+  /** Handles may meet but never cross: the lower one stops at the upper one. */
+  const moveMin = (raw: string) =>
+    setInput((current) => ({
+      ...current,
+      min: String(Math.min(Number(raw), parsePrice(current.max) ?? scaleHigh)),
+    }))
+  const moveMax = (raw: string) =>
+    setInput((current) => ({
+      ...current,
+      max: String(Math.max(Number(raw), parsePrice(current.min) ?? scaleLow)),
+    }))
+
+  const handle = (label: string, value: number, onValue: (raw: string) => void, above: boolean) => (
+    <input
+      type="range"
+      aria-label={label}
+      aria-valuetext={formatPrice(value)}
+      min={scaleLow}
+      max={scaleHigh}
+      step={1}
+      value={value}
+      onChange={(event) => onValue(event.target.value)}
+      style={{ zIndex: above ? 30 : 20 }}
+      className="pointer-events-none absolute inset-0 h-11 w-full cursor-pointer appearance-none bg-transparent [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-sand [&::-moz-range-thumb]:bg-ivory [&::-moz-range-track]:bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-sand [&::-webkit-slider-thumb]:bg-ivory [&::-webkit-slider-runnable-track]:bg-transparent"
+    />
+  )
+
   return (
-    <fieldset className="border-t border-sand py-5">
-      <legend className="text-[11px] uppercase tracking-[0.2em] text-muted">
-        {strings.catalogue.groups.price}
-      </legend>
-      <div className="mt-3 flex items-center gap-2">
-        {field('min', bounds?.min !== undefined ? String(bounds.min) : strings.catalogue.priceFrom)}
-        <span aria-hidden="true" className="text-muted">
-          —
-        </span>
-        {field('max', bounds?.max !== undefined ? String(bounds.max) : strings.catalogue.priceTo)}
+    <div className="flex flex-col">
+      {fields}
+
+      <div className="relative mt-1 h-11">
+        <span
+          aria-hidden="true"
+          className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-sand"
+        />
+        <span
+          aria-hidden="true"
+          className="absolute top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-accent"
+          style={{ left: `${filledLeft}%`, right: `${filledRight}%` }}
+        />
+        {handle(strings.catalogue.priceMinLabel, handleMin, moveMin, filledLeft > 50)}
+        {handle(strings.catalogue.priceMaxLabel, handleMax, moveMax, false)}
       </div>
-    </fieldset>
+    </div>
   )
 }

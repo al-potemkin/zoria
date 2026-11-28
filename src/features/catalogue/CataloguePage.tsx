@@ -27,11 +27,15 @@ export function CataloguePage() {
 
   return (
     <Page>
-      <h1 className="text-3xl">{strings.catalogue.title}</h1>
+      {/* One hairline does both jobs: it closes the page title and opens the row of tools, so
+          the line under «Каталог» is the same line the sort control sits under. */}
+      <h1 className="border-b border-sand pb-2 text-3xl">{strings.catalogue.title}</h1>
 
-      <div className="mt-8 lg:grid lg:grid-cols-[15rem_1fr] lg:gap-12">
+      <div className="mt-3 lg:grid lg:grid-cols-[15rem_1fr] lg:gap-12">
         <aside aria-label={strings.catalogue.filters} className="hidden lg:block">
-          <div className="sticky top-24">
+          {/* The column is sticky and, when it grows past the viewport, scrolls on its own:
+              the way out of the filters («Сбросить») must stay reachable. */}
+          <div className="sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain">
             <FilterPanel
               filters={filters}
               facets={facets.data}
@@ -46,10 +50,8 @@ export function CataloguePage() {
 
         <div className="min-w-0">
           {/* The filter button owns the left edge on phones, the sort sits on the right at
-              every width (it is hidden on lg, so `ml-auto` keeps the sort aligned then too).
-              `items-end` + the bottom rule put the dropdown directly on the line that opens
-              the catalogue, so the toolbar reads as the grid's header, not as a floating row. */}
-          <div className="flex items-end gap-3 border-b border-sand pb-2">
+              every width (it is hidden on lg, so `ml-auto` keeps the sort aligned then too). */}
+          <div className="flex items-end gap-3">
             <FilterDialog
               filters={filters}
               facets={facets.data}
@@ -64,8 +66,8 @@ export function CataloguePage() {
 
           {showError ? (
             <div className="mt-8">
-              {/* `topRule={false}`: the toolbar above already draws the hairline that opens
-                  this section, so the error block must not add a second, shorter one. */}
+              {/* `topRule={false}`: the hairline under the page title already opens this
+                  section, so the error block must not add a second, shorter one. */}
               <ErrorState
                 topRule={false}
                 message={showError.message}
@@ -221,10 +223,10 @@ function TileSkeleton() {
       aria-live="polite"
     >
       {Array.from({ length: PAGE_SIZE }, (_, index) => (
-        <div key={index} className="flex flex-col gap-3">
-          <Skeleton className="aspect-3/4 w-full" />
-          <Skeleton className="h-3 w-1/3" />
-          <Skeleton className="h-4 w-2/3" />
+        <div key={index} className="flex flex-col gap-2">
+          <Skeleton className="aspect-square w-full" />
+          <Skeleton className="h-3 w-2/3" />
+          <Skeleton className="h-4 w-1/2" />
         </div>
       ))}
     </div>

@@ -46,7 +46,9 @@ export function ImageCarousel({ images, alt }: ImageCarouselProps) {
     if (Math.abs(distance) > swipeThresholdPx) step(distance < 0 ? 1 : -1)
   }
 
-  if (total === 0) return <ProductImage src={null} alt={alt} />
+  // Square on every surface: the same photograph has the same crop in the catalogue and on
+  // the product page, so a tile never promises a different picture than the page behind it.
+  if (total === 0) return <ProductImage src={null} alt={alt} ratio="square" />
 
   return (
     <div
@@ -60,7 +62,7 @@ export function ImageCarousel({ images, alt }: ImageCarouselProps) {
         onTouchStart={(event) => setTouchStartX(event.touches[0]?.clientX ?? null)}
         onTouchEnd={onTouchEnd}
       >
-        <ProductImage src={images[current]} alt={alt} />
+        <ProductImage src={images[current]} alt={alt} ratio="square" />
 
         {hasMany ? (
           <>

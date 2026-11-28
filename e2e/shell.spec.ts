@@ -24,7 +24,13 @@ for (const viewport of VIEWPORTS) {
         await expect(page.locator('button[aria-controls="mobile-menu"]')).toBeVisible()
         await expect(page.getByRole('navigation', { name: 'Основная навигация' })).toBeHidden()
       }
-      await expect(page.locator('footer')).toContainText('ZORIA')
+      // One centred line: the brand and the year. Nothing else may live down here — the
+      // header already owns the navigation and the tagline.
+      const footer = page.locator('footer')
+      expect((await footer.textContent())?.replace(/\s+/g, ' ').trim()).toBe(
+        `ZORIA · ${new Date().getFullYear()}`,
+      )
+      expect(await footer.locator('a').count()).toBe(0)
 
       const layout = await page.evaluate(() => ({
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
