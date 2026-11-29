@@ -268,6 +268,19 @@
     color-scheme: light;
   }
 
+  /* The vertical scrollbar is always there, so it never changes the width available to the
+     page. Without this, any change of page height moves everything: an empty cart becomes a
+     filled one, a card opens its edit form, a confirmation line appears — and the centred
+     `mx-auto` column slides sideways by half a scrollbar (owner request: «Корзина» shifted,
+     the cabinet jumped). `scrollbar-gutter: stable` is the modern spelling of the same intent
+     and was measured first: in Chromium it reserves the gutter even when the scrollbar is an
+     overlay, which makes every full-width band 15 px narrower than `innerWidth` and breaks
+     eleven geometry tests that measure exactly that. A scrollbar that is always shown cannot
+     appear and disappear, so it cannot move the column. */
+  html {
+    overflow-y: scroll;
+  }
+
   body {
     background-color: var(--color-ivory);
     color: var(--color-ink);

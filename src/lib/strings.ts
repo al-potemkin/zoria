@@ -307,19 +307,18 @@ export const strings = {
     },
     /** The contract only says "E.164"; an example is the honest hint. */
     phoneHint: 'В формате +380501234567',
-    /** The rule fixed in the requirements: «+» and from 8 to 12 digits. */
-    phoneError: 'Телефон начинается с + и содержит от 8 до 12 цифр',
-    addressEmpty: 'Адрес ещё не сохранён',
+    /** The rule fixed in the requirements: «+» and from 8 to 12 digits. Worded as the checkout
+        one because a field message is reserved a single line (see `Input`): the sentence this
+      replaced measured 2 lines in the narrowest column the forms build (280px). */
+    phoneError: 'Формат: + и 8–12 цифр',
+    /** One line, not a title plus a line: the sentence about what to do *is* the empty state
+        (owner request). */
     addressEmptyHint: 'Добавьте адрес, чтобы не вводить его при каждом заказе.',
-    /** Clearing is allowed (requirements). It is a write, so it is confirmed like one. */
-    clearAddress: 'Очистить адрес',
-    clearAddressTitle: 'Очистить адрес?',
-    clearAddressHint: 'Придётся вводить адрес заново при оформлении заказа.',
     profileLoading: 'Загружаем профиль…',
     historyLoading: 'Загружаем заказы…',
-    historyEmpty: 'Заказов пока нет',
-    historyEmptyHint: 'Заказ появится здесь, как только вы его оформите.',
-    toCatalogue: 'Смотреть каталог',
+    /** One line, not a title plus a line (owner request) — and no button: the header already
+        carries the way to the catalogue. */
+    historyEmptyHint: 'Ваш заказ появится здесь, как только вы его оформите.',
     placedOn: 'Оформлен',
     /** Row of the history list: «6 500 ₴» is what closes the line, the link is the whole row. */
     openOrder: 'Открыть заказ',
@@ -344,7 +343,6 @@ export const strings = {
     submitting: 'Отправляем заказ…',
     itemsTitle: 'Состав заказа',
     deliveryTitle: 'Доставка',
-    prefillHint: 'Данные подставлены из вашего профиля — можно изменить.',
     loadingFields: 'Загружаем данные из профиля…',
     quantity: 'Кол-во',
     fields: {
@@ -353,13 +351,20 @@ export const strings = {
       city: 'Город',
       address: 'Адрес',
     },
-    hints: {
-      recipientName: 'Как на этикетке доставки',
-      recipientPhone: 'Формат: +380 и 9 цифр',
+    /** Inside the box, not under it: it leaves when the customer types (see `DeliveryFields`). */
+    placeholders: {
+      recipientPhone: '+380501234567',
     },
     errors: {
       required: 'Заполните это поле',
-      phone: 'Формат: +380 и 9 цифр, например +380501234567',
+      /**
+       * One line, everywhere the form can be: the message slot under a field is reserved for a
+       * single line, so a sentence that wraps would push the fields below it down (owner
+       * request). Measured in the built app at the app's own font: this sentence is 161px, the
+       * longest text plus the example was 351px and wrapped in every column the delivery grid
+       * can build (narrowest 278px). The example itself lives in the empty box above.
+       */
+      phone: 'Формат: +380 и 9 цифр',
     },
     updated: {
       title: 'Состав или цены обновились',

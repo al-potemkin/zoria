@@ -104,7 +104,7 @@ const submitButton = () => button(strings.checkout.submit)
 const busyButton = () => button(strings.checkout.submitting)
 /** Present as soon as the form fields exist, i.e. the profile attempt has settled. */
 const formReady = async (): Promise<void> => {
-  await screen.findByText(strings.checkout.prefillHint)
+  await screen.findByLabelText(strings.checkout.fields.recipientName)
 }
 
 /** Types into a field and leaves it, which is when this form reports a problem. */
@@ -183,7 +183,7 @@ describe('CheckoutPage', () => {
     gateway({ 'GET /api/users/me': new AppError({ status: 500, message: strings.errors.status[500] }) })
     renderPage()
 
-    expect(await screen.findByText(strings.checkout.prefillHint)).toBeInTheDocument()
+    await formReady()
     expect(nameField()).toHaveValue('')
     expect(phoneField()).toHaveValue('')
   })
@@ -223,7 +223,8 @@ describe('CheckoutPage', () => {
 
     await waitFor(() => expect(nameField()).toHaveValue('Оля Петренко'))
     expect(phoneField()).toHaveValue('')
-    expect(screen.getByText(strings.checkout.hints.recipientPhone)).toBeInTheDocument()
+    // The format lives inside the box now: an example that leaves when the customer types.
+    expect(phoneField()).toHaveAttribute('placeholder', strings.checkout.placeholders.recipientPhone)
   })
 
   it('refreshes the lines before the confirmation and shows the new total', async () => {

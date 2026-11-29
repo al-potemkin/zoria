@@ -20,7 +20,10 @@ export function Input({ label, error, hint, id, className = '', ...rest }: Input
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={inputId} className="text-sm text-muted">
+      {/* The label style of the whole app for a field name (owner request): the same small
+          capitals the read-only labels use, so «Телефон» above an input and «Телефон» in a
+          review list are one thing. */}
+      <label htmlFor={inputId} className="text-xs uppercase tracking-[0.2em] text-muted">
         {label}
       </label>
 
@@ -37,15 +40,20 @@ export function Input({ label, error, hint, id, className = '', ...rest }: Input
         {...rest}
       />
 
-      {error ? (
-        <p id={errorId} className="text-sm text-danger">
-          {error}
-        </p>
-      ) : hint ? (
-        <p id={hintId} className="text-xs text-muted">
-          {hint}
-        </p>
-      ) : null}
+      {/* The message line is reserved whether or not there is something to say (owner request).
+          A sentence that arrives from nothing grows the field, the grid row around it and every
+          field under it — the checkout form jumped under the customer's hands at exactly the
+          moment they were fixing a mistake. `min-h-[1.3125rem]` (21px) is one `text-sm` line as
+          Chromium lays it out, so hint, error and silence occupy the same height. Empty is
+          deliberately not the same as absent. One line is reserved, which every message the app
+          writes fits (see the note on `strings.checkout.errors.phone`); a long server `errors[]`
+          sentence can still wrap and grow the row by a second line. */}
+      <p
+        id={error ? errorId : hint ? hintId : undefined}
+        className={`min-h-[1.3125rem] ${error ? 'text-sm text-danger' : 'text-xs text-muted'}`}
+      >
+        {error ?? hint ?? ''}
+      </p>
     </div>
   )
 }

@@ -1,19 +1,19 @@
 import { expect, test, type Page } from '@playwright/test'
 
 /**
- * The two test-build wallpapers (owner request): the home page and the catalogue page.
+ * The test-build wallpaper (owner request): the home page only. The catalogue page had one and
+ * the owner took it back, so these tests also prove it is gone.
  *
  * The valuable assertion is the boring one — the file is really served. A background image that
  * 404s is invisible: the page looks like a page, only without the picture, and nobody notices
  * until the design review. So each test waits for the browser's own request for the asset and
  * reads its status, then checks what the layer is set to.
  *
- * `src/lib/page-backgrounds.ts` is the whole feature; deleting it and the two `background`
- * props that read it takes these tests with it.
+ * `src/lib/page-backgrounds.ts` is the whole feature; deleting it and the `background` prop that
+ * reads it takes these tests with it.
  */
 
 const HOME_FILE = 'main_page_background.png'
-const CATALOGUE_FILE = 'catalog_page_background.png'
 
 const layer = (page: Page) => page.getByTestId('page-background')
 
@@ -86,15 +86,8 @@ test.describe('page backgrounds', () => {
     expect(await backgroundImageOf(page)).toContain(HOME_FILE)
   })
 
-  test('is the picture the owner gave, behind the catalogue page', async ({ page }) => {
-    expect(await backgroundResponse(page, '/catalogue', CATALOGUE_FILE)).toBe(200)
-
-    await expect(layer(page).first()).toBeVisible()
-    expect(await backgroundImageOf(page)).toContain(CATALOGUE_FILE)
-  })
-
   test('is set to cover the viewport and to stay out of the way', async ({ page }) => {
-    await page.goto('/catalogue')
+    await page.goto('/')
     const plate = layer(page).first()
     await expect(plate).toBeVisible()
 
@@ -155,7 +148,10 @@ test.describe('page backgrounds', () => {
     expect(blockers).toEqual([])
   })
 
-  test('is only on those two pages', async ({ page }) => {
+  test('is only on the main page', async ({ page }) => {
+    await page.goto('/catalogue')
+    await expect(layer(page)).toHaveCount(0)
+
     await page.goto('/cart')
     await expect(layer(page)).toHaveCount(0)
   })

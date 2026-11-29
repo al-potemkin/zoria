@@ -14,9 +14,12 @@ import { strings } from '@/lib/strings'
  * `px-2` on the links matches the `bare` padding of the sign-in buttons, so the nav row's
  * `gap` is the only thing that separates the actions — links and buttons then sit the same
  * distance from one another, and a short word keeps a 44 px touch target.
+ *
+ * No `gap` inside a link: the cart counter belongs to the word, and eight extra pixels make it
+ * read as a separate object. An icon that needs air from its own word brings its own margin.
  */
 const linkClass = ({ isActive }: { isActive: boolean }): string =>
-  `inline-flex min-h-11 items-center gap-2 border-b-2 border-transparent px-2 text-sm transition-colors hover:text-accent ${
+  `inline-flex min-h-11 items-center border-b-2 border-transparent px-2 text-sm transition-colors hover:text-accent ${
     isActive ? 'border-accent text-ink' : 'text-muted'
   }`
 
@@ -32,7 +35,7 @@ function AccountActions() {
     return (
       <>
         <NavLink to="/account" className={linkClass}>
-          <User size={16} aria-hidden="true" />
+          <User size={16} className="mr-2" aria-hidden="true" />
           {strings.nav.account}
         </NavLink>
         <button type="button" className={buttonClass('bare')} onClick={() => signOut()}>

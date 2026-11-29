@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { FormEvent } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -33,10 +33,8 @@ type EditableCardProps<F extends string> = {
   error: string | null
   /** True while the freshly saved values are what the screen shows. */
   saved: boolean
-  /** An extra verb in the reading state, e.g. «Очистить адрес». */
-  aside?: ReactNode
   /** Replaces the rows when there is nothing to show yet. */
-  empty?: { message: string; hint?: string }
+  empty?: { message: string }
   isLoading?: boolean
 }
 
@@ -59,7 +57,6 @@ export function EditableCard<F extends string>({
   isSaving,
   error,
   saved,
-  aside,
   empty,
   isLoading = false,
 }: EditableCardProps<F>) {
@@ -73,19 +70,20 @@ export function EditableCard<F extends string>({
   }
 
   return (
-    <section aria-labelledby={headingId} className="border-t border-sand pt-6">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <section aria-labelledby={headingId} className="pt-8">
+      {/* `min-h-11` is what the buttons used to give this row: with the «Изменить» control gone
+          in the edit state, a row sized by the heading alone is 9 px shorter and the whole card
+          — and every card under it — rises the moment the form opens (owner request: the
+          interface jumped). The row keeps its height in both states, so the heading stays put. */}
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 id={headingId} className="text-2xl">
           {title}
         </h2>
 
         {!editing && !isLoading ? (
-          <div className="flex flex-wrap items-center gap-x-2">
-            {aside}
-            <Button variant="bare" className="px-2" onClick={onEdit}>
-              {strings.account.edit}
-            </Button>
-          </div>
+          <Button variant="bare" className="px-2" onClick={onEdit}>
+            {strings.account.edit}
+          </Button>
         ) : null}
       </div>
 
@@ -99,7 +97,6 @@ export function EditableCard<F extends string>({
       {!editing && !isLoading && empty ? (
         <div className="content-in mt-3">
           <p className="text-ink">{empty.message}</p>
-          {empty.hint ? <p className="mt-1 text-sm text-muted">{empty.hint}</p> : null}
         </div>
       ) : null}
 
@@ -113,7 +110,9 @@ export function EditableCard<F extends string>({
         <dl className="content-in mt-3 grid gap-x-8 gap-y-3 sm:grid-cols-2">
           {rows.map((row) => (
             <div key={row.label} className="flex flex-col gap-0.5">
-              <dt className="text-sm text-muted">{row.label}</dt>
+              {/* Same label skin as the field names in the form (owner request): «Индекс» read
+                  and «Индекс» typed are one thing. */}
+              <dt className="text-xs uppercase tracking-[0.2em] text-muted">{row.label}</dt>
               <dd className={row.value ? 'text-base' : 'text-base text-muted'}>
                 {row.value || strings.common.notSpecified}
               </dd>
@@ -160,8 +159,16 @@ export function EditableCard<F extends string>({
 
       {/* `role="status"` is the polite live region: a save changes one value on the screen and
           nothing else moves, so without it the customer has only a number that silently became
-          another. It is empty (and therefore silent) until a save has actually landed. */}
-      <p role="status" className={saved && !editing ? 'mt-3 text-sm text-muted' : 'sr-only'}>
+          another. It is empty (and therefore silent) until a save has actually landed.
+
+          The line is **reserved** in the read state — `min-h-[1.3125rem]` is exactly
+          `text-sm`'s line-height (0.875rem × 1.5) — because a sentence that arrived from nothing
+          used to push the rest of the page down for four seconds and then take it back: two
+          jumps around every save (owner request). */}
+      <p
+        role="status"
+        className={editing ? 'sr-only' : 'mt-3 min-h-[1.3125rem] text-sm text-muted'}
+      >
         {saved && !editing ? strings.account.saved : ''}
       </p>
     </section>

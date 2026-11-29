@@ -14,6 +14,16 @@ type DeliveryFieldsProps = {
  * (requirements §1). `autoComplete` names are the browser's, so a returning customer fills
  * this by gesture; validation still runs on submit because the browser data is not trusted.
  */
+/**
+ * The four fields of the delivery contract, and nothing else — no postal code, no prices
+ * (requirements §1). `autoComplete` names are the browser's, so a returning customer fills
+ * this by gesture; validation still runs on submit because the browser data is not trusted.
+ *
+ * The phone carries its format as a **placeholder** rather than as a hint under the field
+ * (owner request): an example inside the box is shorter than a sentence under it, it leaves the
+ * moment the customer starts typing, and it can never be copied as if it were the number. A
+ * wrong or missing number still says so in its own voice — the field error below.
+ */
 export function DeliveryFields({ form, busy = false }: DeliveryFieldsProps) {
   const {
     register,
@@ -26,7 +36,6 @@ export function DeliveryFields({ form, busy = false }: DeliveryFieldsProps) {
     <div className="grid gap-5 sm:grid-cols-2">
       <Input
         label={strings.checkout.fields.recipientName}
-        hint={strings.checkout.hints.recipientName}
         error={errors.recipientName?.message}
         autoComplete="name"
         {...field}
@@ -34,7 +43,7 @@ export function DeliveryFields({ form, busy = false }: DeliveryFieldsProps) {
       />
       <Input
         label={strings.checkout.fields.recipientPhone}
-        hint={strings.checkout.hints.recipientPhone}
+        placeholder={strings.checkout.placeholders.recipientPhone}
         error={errors.recipientPhone?.message}
         type="tel"
         inputMode="tel"

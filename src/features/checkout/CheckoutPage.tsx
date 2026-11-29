@@ -173,7 +173,12 @@ export function CheckoutPage() {
             // the review fading in says “this is the next thing”, not “the page reloaded”.
             className="content-in mt-14"
           >
-            <h2 id="checkout-delivery" className="text-xs uppercase tracking-[0.2em] text-muted">
+            {/* `text-base`, not the `text-xs` of a field label: since the field names themselves
+                wear the small capitals, the section title has to be one step above them. */}
+            <h2
+              id="checkout-delivery"
+              className="text-base uppercase tracking-[0.2em] text-muted"
+            >
               {strings.checkout.deliveryTitle}
             </h2>
 
@@ -184,17 +189,20 @@ export function CheckoutPage() {
                 <p className="text-sm text-muted">{strings.checkout.loadingFields}</p>
                 <div className="mt-5 grid gap-5 sm:grid-cols-2">
                   {[0, 1, 2, 3].map((index) => (
-                    <div key={index} className="flex flex-col gap-2">
-                      <Skeleton className="h-3 w-24" />
+                    // One field, measured: label 16px + 6px + input 44px + 6px + the reserved
+                    // message line 21px. The bars reproduce that height so the form does not
+                    // move when the real fields replace them.
+                    <div key={index} className="flex flex-col gap-1.5">
+                      <Skeleton className="h-4 w-24" />
                       <Skeleton className="h-11 w-full" />
+                      {/* The line a validation message will occupy — reserved, nothing to shimmer. */}
+                      <div className="h-[1.3125rem]" />
                     </div>
                   ))}
                 </div>
               </div>
             ) : (
               <>
-                <p className="mt-3 max-w-prose text-sm text-muted">{strings.checkout.prefillHint}</p>
-
                 <div className="content-in mt-6 max-w-3xl">
                   <DeliveryFields form={form} busy={busy} />
                 </div>

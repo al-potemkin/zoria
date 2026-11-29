@@ -32,7 +32,12 @@ export function HomePage() {
   const showError = products.error ? toAppError(products.error) : null
 
   return (
-    <Page background={pageBackgrounds.home}>
+    <Page
+      // The one page that keeps the wide vertical padding (owner request: every other page
+      // starts higher). `Page` carries `py-10` alone.
+      className="md:py-14 lg:py-20"
+      background={pageBackgrounds.home}
+    >
       <section className="max-w-3xl">
         <p className="text-xs uppercase tracking-[0.3em] text-muted">{strings.home.heroKicker}</p>
 
@@ -43,7 +48,7 @@ export function HomePage() {
           </span>
         </h1>
 
-        <p className="mt-4 max-w-xl text-muted">{strings.home.heroText}</p>
+        <p className="mt-4 text-muted">{strings.home.heroText}</p>
 
         {/* The one call to action on the page gets the primary button treatment; a bare
             underlined link read as another sentence rather than as the next step. */}

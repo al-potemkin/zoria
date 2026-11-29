@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
 
 /**
- * Page container: one horizontal gutter, one measure, generous vertical whitespace.
+ * Page container: one horizontal gutter, one measure, generous whitespace.
+ * `py-10` at every width — the owner asked for the content to start higher, so the old
+ * `md:py-14 lg:py-20` grew into the homepage only, which passes it back through `className`.
  * A page adds its own rhythm on top (sections are not all spaced the same).
  *
  * `className` is for the rare page that wants to say something about the container itself —
@@ -25,7 +27,7 @@ export function Page({
 }) {
   return (
     <div
-      className={`mx-auto w-full max-w-page px-5 py-10 sm:px-8 md:py-14 lg:py-20 ${className ?? ''}`}
+      className={`mx-auto w-full max-w-page px-5 py-10 sm:px-8 ${className ?? ''}`}
     >
       {background ? (
         <div

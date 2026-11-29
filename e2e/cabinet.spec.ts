@@ -188,23 +188,6 @@ test.describe('cabinet and order page, signed in', () => {
     })
   })
 
-  test('clearing the address asks first, then writes an empty request', async ({ page }) => {
-    const gateway = await mockGateway(page)
-    const blocked = await signInAndGoto(page, '/account')
-    test.skip(blocked !== null, blocked ?? undefined)
-
-    const address = page.getByRole('region', { name: 'Адрес доставки' })
-    await address.getByRole('button', { name: 'Очистить адрес' }).click()
-
-    const dialog = page.getByRole('dialog', { name: 'Очистить адрес?' })
-    await expect(dialog).toBeVisible()
-    await dialog.getByRole('button', { name: 'Очистить адрес' }).click()
-
-    await expect(address.getByText('Адрес ещё не сохранён')).toBeVisible()
-    expect(gateway.calls).toContain('PUT /api/users/me/address')
-    expect(gateway.bodies['/api/users/me/address']).toEqual({})
-  })
-
   test('the order page shows the status, and cancels only after the question', async ({ page }) => {
     const gateway = await mockGateway(page)
     const blocked = await signInAndGoto(page, `/orders/${orderFixture.id}`)

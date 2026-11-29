@@ -24,7 +24,9 @@ export function CartPage() {
 
   return (
     <Page>
-      <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+      {/* The same rule the catalogue puts under its title (owner request): one hairline close
+          under the word, not a line that appears only where the content happens to start. */}
+      <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-b border-sand pb-2">
         <h1 className="text-3xl">{strings.cart.title}</h1>
         {count > 0 ? (
           // Announces "Обновляем корзину" → the line count, so a refresh is not a silent
@@ -36,7 +38,7 @@ export function CartPage() {
       </header>
 
       {count === 0 ? (
-        <div className="content-in mt-8 flex flex-col items-start gap-6 border-t-2 border-ink pt-10">
+        <div className="content-in mt-6 flex flex-col items-start gap-4">
           <h2 className="text-xl">{strings.cart.empty}</h2>
           <p className="max-w-prose text-muted">{strings.cart.emptyHint}</p>
           <Link to="/catalogue" className={buttonClass('primary')}>
@@ -45,7 +47,9 @@ export function CartPage() {
         </div>
       ) : (
         <>
-          <ul className="mt-6">
+          {/* `mt-4` + the row's own `py-6` land the first line exactly where it was before the
+              title grew a `pb-2`; `first:border-t-0` on the rows keeps this page to one rule. */}
+          <ul className="mt-4">
             {views.map((view) => (
               <CartLineRow key={view.sku} view={view} />
             ))}

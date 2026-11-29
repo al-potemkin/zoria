@@ -27,7 +27,7 @@ export function OrderHistory() {
   const isEmpty = !history.isPending && !showError && (view?.orders.length ?? 0) === 0
 
   return (
-    <section aria-labelledby="account-history" className="border-t border-sand pt-6">
+    <section aria-labelledby="account-history" className="pt-8">
       <h2 id="account-history" className="text-2xl">
         {strings.account.history}
       </h2>
@@ -56,18 +56,9 @@ export function OrderHistory() {
         />
       ) : null}
 
-      {isEmpty ? (
-        <div className="mt-3">
-          <p className="text-ink">{strings.account.historyEmpty}</p>
-          <p className="mt-1 text-sm text-muted">{strings.account.historyEmptyHint}</p>
-          <Link
-            to="/catalogue"
-            className="mt-4 inline-flex min-h-11 cursor-pointer items-center justify-center rounded-sm border border-sand px-5 text-sm font-medium text-ink transition-colors hover:bg-cream"
-          >
-            {strings.account.toCatalogue}
-          </Link>
-        </div>
-      ) : null}
+      {/* `text-muted`, not `text-ink`: an empty state is a note about the page, not a headline
+          on it (owner request). */}
+      {isEmpty ? <p className="mt-3 text-muted">{strings.account.historyEmptyHint}</p> : null}
 
       {view && view.orders.length > 0 ? (
         <>

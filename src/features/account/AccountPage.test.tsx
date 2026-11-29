@@ -326,16 +326,14 @@ describe('AccountPage — address', () => {
     expect(addressCard()).toHaveTextContent('01001')
   })
 
-  it('says the address is not saved yet when there is none', async () => {
+  it('says what to do when no address is stored', async () => {
     api.fetchProfile.mockResolvedValue(profile({ address: undefined }))
 
     renderPage()
     await ready()
 
-    expect(addressCard()).toHaveTextContent(strings.account.addressEmpty)
+    expect(addressCard()).toHaveTextContent(strings.account.addressEmptyHint)
     expect(within(addressCard()).queryByText('01001')).toBeNull()
-    // Nothing to clear while nothing is stored.
-    expect(within(addressCard()).queryByRole('button', { name: strings.account.clearAddress })).toBeNull()
   })
 
   it('saves the three address lines', async () => {
@@ -359,54 +357,17 @@ describe('AccountPage — address', () => {
   })
 
   /**
-   * The clearing question (Q21 in progress.md): the contract has no DELETE, so an empty
-   * `AddressRequest` goes out and the profile is re-read. The customer sees the address the
-   * backend kept — here it kept none.
+   * There is no way to throw the address away (owner request, 2026-11-29): the card edits it.
+   * `updateAddress({})` — the empty write the contract question Q21 was about — is therefore
+   * not reachable from the customer UI, and no test pretends otherwise.
    */
-  it('asks before clearing, sends an empty request and shows what the server kept', async () => {
-    api.fetchProfile.mockResolvedValueOnce(profile()).mockResolvedValue(profile({ address: undefined }))
-
+  it('offers no way to clear the address', async () => {
     renderPage()
     await ready()
-    fireEvent.click(within(addressCard()).getByRole('button', { name: strings.account.clearAddress }))
 
-    // Nothing goes out while the question is still open.
-    expect(api.updateAddress).not.toHaveBeenCalled()
-
-    const dialog = screen.getByRole('dialog', { name: strings.account.clearAddressTitle })
-    fireEvent.click(within(dialog).getByRole('button', { name: strings.account.clearAddress }))
-
-    await waitFor(() => expect(api.updateAddress).toHaveBeenCalledWith({}))
-    await waitFor(() => expect(addressCard()).toHaveTextContent(strings.account.addressEmpty))
-    expect(within(addressCard()).queryByText('Київ')).toBeNull()
-  })
-
-  it('keeps showing the address the backend refused to forget', async () => {
-    renderPage()
-    await ready()
-    fireEvent.click(within(addressCard()).getByRole('button', { name: strings.account.clearAddress }))
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', {
-        name: strings.account.clearAddress,
-      }),
-    )
-
-    // The re-read answers with the same address, and the card believes the server, not itself.
-    await waitFor(() => expect(api.fetchProfile).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(addressCard()).toHaveTextContent('Київ'))
-  })
-
-  it('sends nothing when the question is answered «Отмена»', async () => {
-    renderPage()
-    await ready()
-    fireEvent.click(within(addressCard()).getByRole('button', { name: strings.account.clearAddress }))
-
-    const dialog = screen.getByRole('dialog')
-    fireEvent.click(within(dialog).getByRole('button', { name: strings.order.confirm.reject }))
-
+    expect(within(addressCard()).queryByRole('button', { name: /очистить/i })).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(api.updateAddress).not.toHaveBeenCalled()
-    expect(addressCard()).toHaveTextContent('Київ')
   })
 })
 
@@ -434,15 +395,15 @@ describe('AccountPage — order history', () => {
     expect(within(historyCard()).getByText(strings.account.historyLoading)).toBeInTheDocument()
   })
 
-  it('says there are no orders and offers the catalogue instead', async () => {
+  it('says a first order will appear here, and offers no button for it', async () => {
     ordersApi.fetchOrders.mockResolvedValue(listPage([]))
 
     renderPage()
-    await waitFor(() => expect(within(historyCard()).getByText(strings.account.historyEmpty)).toBeInTheDocument())
-    expect(within(historyCard()).getByRole('link', { name: strings.account.toCatalogue })).toHaveAttribute(
-      'href',
-      '/catalogue',
+    await waitFor(() =>
+      expect(within(historyCard()).getByText(strings.account.historyEmptyHint)).toBeInTheDocument(),
     )
+    // The header is the way to the catalogue; the empty list does not repeat it (owner request).
+    expect(within(historyCard()).queryByRole('link', { name: strings.cart.toCatalogue })).toBeNull()
   })
 
   it('reports a failure with a retry that asks again', async () => {
@@ -515,12 +476,13 @@ describe('AccountPage — profile read failure and sign out', () => {
     )
   })
 
-  it('signs out from the cabinet', async () => {
-    const auth = renderPage().auth
+  /** Owner request: the page has no sign-out control of its own. The header carries the only
+      one, right next to the link that brought the customer here. */
+  it('offers no second way out on the page', async () => {
+    renderPage()
     await ready()
 
-    fireEvent.click(screen.getByRole('button', { name: strings.auth.signOut }))
-    expect(auth.signOut).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: strings.auth.signOut })).toBeNull()
   })
 
   /** AGENTS.md §7: until F10 the cabinet is the customer cabinet for everyone, managers included. */

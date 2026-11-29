@@ -29,7 +29,8 @@ export function OrderDelivery({ delivery }: { delivery: OrderDeliveryView | null
         <dl className="mt-4 grid gap-x-10 gap-y-4 sm:grid-cols-2">
           {fields.map((field) => (
             <div key={field.label} className="min-w-0">
-              <dt className="text-sm text-muted">{field.label}</dt>
+              {/* The label skin of a field name, as in the cabinet and in checkout (owner request). */}
+              <dt className="text-xs uppercase tracking-[0.2em] text-muted">{field.label}</dt>
               <dd className="mt-1 text-ink">{field.value || notSpecified}</dd>
             </div>
           ))}

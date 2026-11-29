@@ -22,12 +22,9 @@ type CompositionProps = {
 export function CheckoutComposition({ views, summary, provisional, plain = false }: CompositionProps) {
   return (
     <section aria-labelledby="checkout-items">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <h2 id="checkout-items" className="text-xs uppercase tracking-[0.2em] text-muted">
-          {strings.checkout.itemsTitle}
-        </h2>
-        <span className="text-sm text-muted">{strings.cart.totalHint}</span>
-      </div>
+      <h2 id="checkout-items" className="text-base uppercase tracking-[0.2em] text-muted">
+        {strings.checkout.itemsTitle}
+      </h2>
 
       <ul className="mt-4">
         {views.map((view) => {
@@ -75,11 +72,18 @@ export function CheckoutComposition({ views, summary, provisional, plain = false
         })}
       </ul>
 
-      <div className="mt-4 flex flex-wrap items-baseline justify-end gap-x-4 border-t-2 border-ink pt-4">
-        <span className="text-sm text-muted">
-          {provisional ? strings.cart.totalEstimate : strings.cart.total}
-        </span>
-        <Price value={summary.total} className="font-serif text-3xl" />
+      {/* The sum closes the list with the same hairline the rows between the items use — a 2 px
+          ink bar was the only heavy rule on the page (owner request). The one sentence about
+          what this sum is sits under it, in the cart's voice and the cart's type: same words,
+          same size, right-aligned under a right-aligned number. */}
+      <div className="mt-4 border-t border-sand pt-4">
+        <p className="flex flex-wrap items-baseline justify-end gap-x-4">
+          <span className="font-serif text-lg text-muted">
+            {provisional ? strings.cart.totalEstimate : strings.cart.total}
+          </span>
+          <Price value={summary.total} className="font-serif text-3xl" />
+        </p>
+        <p className="mt-2 text-right text-[11px] text-muted sm:text-xs">{strings.cart.totalHint}</p>
       </div>
 
       {summary.unavailableLines > 0 ? (

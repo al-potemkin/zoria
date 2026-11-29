@@ -52,7 +52,7 @@ export function CartLineRow({ view }: { view: CartLineView }) {
 
   return (
     <li
-      className={`grid grid-cols-1 items-start gap-x-6 gap-y-5 border-t border-sand py-6 sm:grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-center ${
+      className={`grid grid-cols-1 items-start gap-x-6 gap-y-5 border-t border-sand py-6 first:border-t-0 sm:grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-center ${
         unavailable ? 'text-muted' : 'text-ink'
       }`}
     >

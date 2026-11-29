@@ -1,6 +1,4 @@
-import { useMemo, useState } from 'react'
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { Button } from '@/components/ui/Button'
+import { useMemo } from 'react'
 import { EditableCard, type CardField } from '@/features/account/EditableCard'
 import {
   emptyAddress,
@@ -22,10 +20,11 @@ const fields: CardField<Field>[] = [
 ]
 
 /**
- * The saved delivery address. One write endpoint, no delete: clearing sends an empty
- * `AddressRequest` and then re-reads the profile, so the card shows the address the backend
- * kept — including the case where it kept the old one (question Q21 in `docs/progress.md`).
- * Nothing is required and a half-filled address is allowed.
+ * The saved delivery address. One write endpoint, no delete: the card can only **change** the
+ * address, never throw it away — «Очистить адрес» was removed on 2026-11-29 by the owner, so the
+ * contract question about clearing (Q21 in `docs/progress.md`) has no UI any more. Nothing is
+ * required and a half-filled address is allowed, so the card re-reads the profile after every
+ * save and shows what the backend kept.
  */
 export function AddressCard({
   cabinet,
@@ -39,7 +38,6 @@ export function AddressCard({
   const savedDraft = useMemo(() => toAddressForm(address), [address])
   const form = useEditForm<Field>(savedDraft)
   const flash = useSavedFlash()
-  const [clearing, setClearing] = useState(false)
   const save = useSaveAddress()
 
   function edit(): void {
@@ -63,74 +61,28 @@ export function AddressCard({
     })
   }
 
-  /**
-   * «Очистить адрес» is a write like any other, so it is confirmed before it goes out. If it
-   * fails the dialog stays open with the message — an action that did not happen must not look
-   * like one that did (same rule as cancel and return on the order page).
-   */
-  function clear(): void {
-    save.reset()
-    save.mutate(
-      {},
-      {
-        onSuccess: () => {
-          setClearing(false)
-          flash.start()
-        },
-      },
-    )
-  }
-
   const appError = save.error ? toAppError(save.error) : null
 
   return (
-    <>
-      <EditableCard
-        title={strings.account.address}
-        isLoading={isLoading}
-        editing={form.editing}
-        draft={form.draft}
-        onDraft={form.set}
-        onEdit={edit}
-        onCancel={cancel}
-        onSubmit={submit}
-        isSaving={save.isPending}
-        error={appError?.message ?? null}
-        saved={flash.shown}
-        empty={
-          address.isEmpty
-            ? { message: strings.account.addressEmpty, hint: strings.account.addressEmptyHint }
-            : undefined
-        }
-        aside={
-          address.isEmpty ? undefined : (
-            <Button variant="bare" className="px-2" onClick={() => setClearing(true)}>
-              {strings.account.clearAddress}
-            </Button>
-          )
-        }
-        rows={[
-          { label: strings.account.fields.city, value: address.city },
-          { label: strings.account.fields.addressLine, value: address.addressLine },
-          { label: strings.account.fields.postalCode, value: address.postalCode },
-        ]}
-        fields={fields.map((field) => ({ ...field, error: appError?.fieldErrors[field.key] }))}
-      />
-
-      {clearing ? (
-        <ConfirmDialog
-          title={strings.account.clearAddressTitle}
-          hint={strings.account.clearAddressHint}
-          confirmLabel={strings.account.clearAddress}
-          busy={save.isPending}
-          error={appError?.message ?? null}
-          onConfirm={clear}
-          onClose={() => {
-            setClearing(false)
-            save.reset()
-          }}
-        />
-      ) : null}
-    </>
+    <EditableCard
+      title={strings.account.address}
+      isLoading={isLoading}
+      editing={form.editing}
+      draft={form.draft}
+      onDraft={form.set}
+      onEdit={edit}
+      onCancel={cancel}
+      onSubmit={submit}
+      isSaving={save.isPending}
+      error={appError?.message ?? null}
+      saved={flash.shown}
+      empty={address.isEmpty ? { message: strings.account.addressEmptyHint } : undefined}
+      rows={[
+        { label: strings.account.fields.city, value: address.city },
+        { label: strings.account.fields.addressLine, value: address.addressLine },
+        { label: strings.account.fields.postalCode, value: address.postalCode },
+      ]}
+      fields={fields.map((field) => ({ ...field, error: appError?.fieldErrors[field.key] }))}
+    />
   )
 }
