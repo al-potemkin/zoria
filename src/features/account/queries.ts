@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   fetchProfile,
   updateAddress,
@@ -6,9 +6,8 @@ import {
   type AddressRequest,
 } from '@/features/account/api'
 import {
-  toAddressView,
+  toCabinetView,
   toProfileRequest,
-  toProfileView,
   type AddressView,
   type CabinetView,
   type ProfileView,
@@ -24,20 +23,20 @@ export const accountKeys = {
   profile: () => [...accountKeys.all, 'profile'] as const,
 }
 
-const toCabinet = (dto: Awaited<ReturnType<typeof fetchProfile>>): CabinetView => ({
-  profile: toProfileView(dto),
-  address: toAddressView(dto.address),
-})
-
 /**
  * The profile is the customer's own data and changes only through this screen, so the global
- * 30 s `staleTime` is fine — no focus refetch behind a half-typed form.
+ * 30 s `staleTime` is fine — no focus refetch behind a half-typed form. Checkout prefills from
+ * the same entry, which is why the options are exported rather than hidden in the hook.
  */
-export function useCabinet() {
-  return useQuery({
+export function cabinetOptions() {
+  return queryOptions({
     queryKey: accountKeys.profile(),
-    queryFn: ({ signal }) => fetchProfile(signal).then(toCabinet),
+    queryFn: ({ signal }) => fetchProfile(signal).then(toCabinetView),
   })
+}
+
+export function useCabinet() {
+  return useQuery(cabinetOptions())
 }
 
 /**
@@ -50,7 +49,7 @@ export function useSaveProfile() {
 
   return useMutation({
     mutationFn: (input: { profile: ProfileView; address: AddressView }): Promise<CabinetView> =>
-      updateProfile(toProfileRequest(input.profile, input.address)).then(toCabinet),
+      updateProfile(toProfileRequest(input.profile, input.address)).then(toCabinetView),
     onSuccess: (cabinet) => {
       queryClient.setQueryData(accountKeys.profile(), cabinet)
     },

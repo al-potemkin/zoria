@@ -329,12 +329,56 @@ export const strings = {
     nextPage: 'Вперёд',
   },
 
-  /** Placeholder copy for the F1 shell; each stage replaces its own page. */
-  pages: {
-    checkout: {
-      title: 'Оформление заказа',
-      note: 'Оформление заказа — этап F7.',
+  /** Этап F7. Отправка — «Оформить заказ»; оплаты на checkout нет (domain rule). */
+  checkout: {
+    title: 'Оформление заказа',
+    stepsLabel: 'Шаги оформления',
+    stepCart: 'Состав',
+    stepDelivery: 'Доставка',
+    stepConfirm: 'Подтверждение',
+    backToCart: 'Вернуться в корзину',
+    toConfirm: 'Продолжить',
+    back: 'Назад',
+    edit: 'Изменить',
+    submit: 'Оформить заказ',
+    submitting: 'Отправляем заказ…',
+    itemsTitle: 'Состав заказа',
+    deliveryTitle: 'Доставка',
+    prefillHint: 'Данные подставлены из вашего профиля — можно изменить.',
+    quantity: 'Кол-во',
+    fields: {
+      recipientName: 'Имя получателя',
+      recipientPhone: 'Телефон',
+      city: 'Город',
+      address: 'Адрес',
     },
+    hints: {
+      recipientName: 'Как на этикетке доставки',
+      recipientPhone: 'Формат: +380 и 9 цифр',
+    },
+    errors: {
+      required: 'Заполните это поле',
+      phone: 'Формат: +380 и 9 цифр, например +380501234567',
+    },
+    updated: {
+      title: 'Состав или цены обновились',
+      hint: 'Перед отправкой мы сверили позиции с backend. Сверьте суммы и подтвердите заказ.',
+    },
+    blocked: {
+      title: 'Часть товаров недоступна',
+      hint: 'Удалите недоступные позиции в корзине, чтобы оформить заказ.',
+      toCart: 'Открыть корзину',
+    },
+    failed: {
+      title: 'Заказ не создан',
+      stockHint: 'Проверьте корзину: каких-то позиций могло не хватить. Корзина и форма сохранены.',
+      formHint: 'Проверьте выделенные поля.',
+      authHint: 'Войдите снова и повторите отправку.',
+    },
+  },
+
+  /** Copy of the F1 shell; each stage replaces its own page. */
+  pages: {
     notFound: {
       title: 'Страница не найдена',
       note: 'Такой страницы нет. Начните с каталога.',

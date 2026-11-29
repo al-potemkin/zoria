@@ -30,6 +30,15 @@ export type AddressForm = {
 /** What the cabinet shows: the four name fields and the address, both as view models. */
 export type CabinetView = { profile: ProfileView; address: AddressView }
 
+/**
+ * The shape stored under `accountKeys.profile()`. One function so every writer (the cabinet,
+ * a profile save, the post-order fill) puts the same shape in the cache.
+ */
+export const toCabinetView = (dto: ProfileDto): CabinetView => ({
+  profile: toProfileView(dto),
+  address: toAddressView(dto.address),
+})
+
 export const emptyProfile: ProfileView = { firstName: '', lastName: '', email: '', phone: '' }
 export const emptyAddress: AddressView = { city: '', addressLine: '', postalCode: '', isEmpty: true }
 
