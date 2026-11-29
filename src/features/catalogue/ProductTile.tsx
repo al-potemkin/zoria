@@ -36,10 +36,9 @@ type ProductTileProps = {
  * `inStock=false` keeps the tile linked (the product page stays reachable) but looks
  * inactive, and offers no panel: nothing can be added.
  *
- * The caption is two lines: the name first, in the serif it is sold by, the brand under it in
- * Inter and in upper case (owner request) — the voice this app writes brands in, quieter by
- * colour as well. The price is the line under them, set to the
- * left. «от» appears only when several volumes hide several prices and nothing has been
+ * The caption is two lines: the name first, the brand under it, both in the serif the perfume
+ * is sold by and with no space between them (owner request). The price is the line under them,
+ * set to the left. «от» appears only when several volumes hide several prices and nothing has been
  * picked; when nothing can be bought, the price line gives way to
  * the plate on the photograph — the availability of a perfume is said **once**, and the
  * photograph is where the eye already is.
@@ -188,18 +187,15 @@ export function ProductTile({
             lift its price out of the row's line. Where no row has to be aligned, the price
             follows the name at once. The name owns the first line, the brand the second —
             each of them one line of its own, so the two lines are the same two lines in every
-            card of a row and the price under them lands on one height. The name is the serif,
-            the brand Inter in upper case (owner request): two voices, one column, and the brand
-            muted. */}
+            card of a row and the price under them lands on one height. Both are set in the
+            voice of the card, one under the other with no space between them (owner request). */}
         <p
           className={`mt-2 font-serif text-lg leading-[1.2] ${
             reserveCaptionLines ? 'min-h-[2.4em]' : ''
           }`}
         >
           <span className="line-clamp-1">{tile.name}</span>
-          {tile.brand ? (
-            <span className="line-clamp-1 font-sans uppercase text-muted">{tile.brand}</span>
-          ) : null}
+          {tile.brand ? <span className="line-clamp-1">{tile.brand}</span> : null}
         </p>
 
         {/* A resting tile shows the price of the cheapest volume the backend reports for it,

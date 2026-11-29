@@ -28,15 +28,6 @@ export function CartSummary({ summary, isRefreshing }: { summary: CartSummaryDat
         <span className="font-serif text-3xl">{formatPrice(summary.total)}</span>
       </p>
 
-      {/* The one sentence about what this sum is: prices and stock are checked by the
-          warehouse, so it says it whole — on one line, instead of breaking it in half. From
-          the small tablet up there is room for the words; on a narrow phone the line would be
-          wider than the screen, so there it is allowed to take a second turn rather than push
-          the page sideways. */}
-      <p className="text-[11px] text-muted sm:whitespace-nowrap sm:text-xs md:text-right">
-        {strings.cart.totalHint}
-      </p>
-
       {blocked ? <p className="text-sm text-danger">{strings.cart.checkoutBlocked}</p> : null}
 
       {blocked ? (
@@ -48,6 +39,15 @@ export function CartSummary({ summary, isRefreshing }: { summary: CartSummaryDat
           {strings.cart.checkout}
         </Link>
       )}
+
+      {/* The one sentence about what this sum is, under the button it qualifies: prices and
+          stock are checked by the warehouse, so the number above is provisional until that is
+          done (owner request). From the small tablet up there is room for the words on one
+          line; on a narrow phone the line takes a second turn rather than pushing the page
+          sideways. */}
+      <p className="text-[11px] text-muted sm:whitespace-nowrap sm:text-xs md:text-right">
+        {strings.cart.totalHint}
+      </p>
     </section>
   )
 }

@@ -18,14 +18,13 @@ import { strings } from '@/lib/strings'
  * that way to a screen reader.
  *
  * The row is three sections, left to right (owner request): **what it is** — the photograph,
- * and to its right the brand and the name on one line, in one voice and both a way to get
- * there, with the volume under them; **how many** — the stepper, in the middle; **what it
- * costs** — the sum of this line, and after it the control that removes the row, so the row
- * ends where it began, at its right edge.
+ * and to its right the brand and the name as one titled link to the perfume, with the volume
+ * under them; **how many** — the stepper, in the middle; **what it costs** — the sum of this
+ * line, and after it the control that removes the row, so the row ends where it began, at its
+ * right edge.
  *
- * Both words of the first section are links, so both wear the accent this app colours its ways
- * in — which is also why they are written from one string (`lineWord`): one voice, one size,
- * and they cannot drift apart into two.
+ * The heading of a line is one string, not two words in two links (owner request): «Maison
+ * Zoria Écharde» is how the line reads, and the whole of it is the way to the perfume.
  *
  * Three sections need room for the words to stay on their line, so this arrangement starts at
  * `lg`. From the tablet width the first section takes the whole line — where there is room for
@@ -40,7 +39,7 @@ import { strings } from '@/lib/strings'
  * keeps the two apart.
  */
 
-/** Brand and name: one voice, one size, both a link. See the note above the component. */
+/** The title of a line: brand and name together, one voice, one link. See the note above. */
 const lineWord = 'font-serif text-xl leading-snug'
 
 export function CartLineRow({ view }: { view: CartLineView }) {
@@ -49,6 +48,7 @@ export function CartLineRow({ view }: { view: CartLineView }) {
 
   const unavailable = view.refreshState === 'unavailable'
   const reason = view.unavailableReason ?? 'error'
+  const title = view.brand ? `${view.brand} ${view.name}` : view.name
 
   return (
     <li
@@ -57,10 +57,10 @@ export function CartLineRow({ view }: { view: CartLineView }) {
       }`}
     >
       {/* 1 · What it is. The photograph identifies the line, so the words about it stand next
-          to it rather than under it: who made it and what it is share one line in one and the
-          same voice — one serif, one size (owner request) — and each of them is a way to get
-          there: the name to the perfume, the brand to the shelf of that brand in the catalogue.
-          The volume, which is the reason this line is not another one, gets the line below. */}
+          to it rather than under it: who made it and what it is are one title, and that title
+          is the way to the perfume (owner request). The volume, which is the reason this line
+          is not another one, gets the line below — directly below, with no space between the
+          title and it (owner request). */}
       <div className="flex min-w-0 gap-4 sm:col-span-2 lg:col-span-1">
         <ProductImage
           src={view.image ?? undefined}
@@ -69,20 +69,9 @@ export function CartLineRow({ view }: { view: CartLineView }) {
           className={`w-24 shrink-0 lg:w-28 ${unavailable ? 'opacity-45' : ''}`}
         />
 
-        <div className="flex min-w-0 flex-col gap-1">
-          <p className="flex flex-wrap items-baseline gap-x-2">
-            {view.brand ? (
-              <Link
-                to={`/catalogue?brand=${encodeURIComponent(view.brand)}`}
-                className={lineWord}
-              >
-                {view.brand}
-              </Link>
-            ) : null}
-
-            <Link to={`/products/${view.productId}`} className={lineWord}>
-              {view.name}
-            </Link>
+        <div className="flex min-w-0 flex-col">
+          <p className={lineWord}>
+            <Link to={`/products/${view.productId}`}>{title}</Link>
           </p>
 
           {view.volumeMl !== null ? (
@@ -117,10 +106,12 @@ export function CartLineRow({ view }: { view: CartLineView }) {
       {/* 3 · What the line costs, then the way out.
           One number, no words in front of it (owner request): the row has just said which
           perfume and how many, so the money at its end is the sum of those two — «Сумма» and
-          «Цена за штуку» only repeated what the row already says. The basket follows with room
-          between: it is the end of this row and nothing else, and its name is said to a screen
-          reader even though the word is no longer printed. */}
-      <div className="flex items-center justify-end gap-x-5 lg:gap-x-7">
+          «Цена за штуку» only repeated what the row already says. The basket is set from the
+          sum by the same distance the grid keeps between the stepper and the sum (`gap-x-6`,
+          owner request) — three things in a row, two identical distances, so nothing reads as
+          clustered. The control is icon-only and its name is said to a screen reader even
+          though the word is no longer printed. */}
+      <div className="flex items-center justify-end gap-x-6">
         <Price value={view.price * view.quantity} className="text-lg" />
 
         <button

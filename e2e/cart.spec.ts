@@ -110,7 +110,7 @@ const price = (value: number): RegExp =>
 const row = (page: Page, name: string, volume: string) =>
   page
     .locator('li')
-    .filter({ has: page.getByRole('link', { name, exact: true }) })
+    .filter({ has: page.getByRole('link', { name }) })
     .filter({ hasText: volume })
 
 const totalLabel = (page: Page) => page.getByText('Итого', { exact: true })
@@ -274,12 +274,15 @@ test.describe('cart', () => {
     const card = row(page, 'Écharde', '50 мл')
     await expect(card).toBeVisible()
 
-    // Both words of "what it is" are a way to get there (owner request): the name leads to
-    // the perfume, the brand to the shelf of that brand in the catalogue.
-    const brand = card.getByRole('link', { name: 'Maison Zoria', exact: true })
-    const name = card.getByRole('link', { name: 'Écharde', exact: true })
+    // What it is is one title (owner request): brand and name as a single string, and the
+    // whole of it is the way to the perfume — the row holds no second link.
+    const title = card.getByRole('link', { name: 'Maison Zoria Écharde' })
+    await expect(title).toHaveCount(1)
+    await expect(card.getByRole('link')).toHaveCount(1)
     const volume = card.getByText('50 мл', { exact: true })
     const stepper = card.getByRole('spinbutton', { name: 'Количество' })
+    // The selector is the bordered group of three controls, not the number field inside it.
+    const selector = stepper.locator('xpath=..')
     // One number is left on the line — the sum of it. Neither «Цена за штуку» nor «Сумма» is
     // printed: the row has just said which perfume and how many.
     const amount = card.locator('span.tabular-nums')
@@ -290,36 +293,35 @@ test.describe('cart', () => {
     const remove = card.getByRole('button', { name: 'Удалить Écharde' })
 
     const photo = await card.locator('img').boundingBox()
-    const brandBox = await brand.boundingBox()
-    const nameBox = await name.boundingBox()
+    const titleBox = await title.boundingBox()
     const volumeBox = await volume.boundingBox()
-    const step = await stepper.boundingBox()
+    const step = await selector.boundingBox()
     const sum = await total.boundingBox()
     const trash = await remove.boundingBox()
     const rowBox = await card.boundingBox()
-    for (const box of [photo, brandBox, nameBox, volumeBox, step, sum, trash, rowBox]) {
+    for (const box of [photo, titleBox, volumeBox, step, sum, trash, rowBox]) {
       expect(box).not.toBeNull()
     }
-    if (!photo || !brandBox || !nameBox || !volumeBox || !step || !sum || !trash || !rowBox) {
+    if (!photo || !titleBox || !volumeBox || !step || !sum || !trash || !rowBox) {
       return
     }
 
-    // Section 1 · the photograph, and to its right the brand and the name on ONE line — the
-    // brand starts where the name does not, and the two overlap vertically, which is what
-    // "one line" means for two words of one size sitting on one baseline.
-    expect(brandBox.x).toBeLessThan(nameBox.x)
-    expect(brandBox.y).toBeLessThan(nameBox.y + nameBox.height)
-    expect(brandBox.y + brandBox.height).toBeGreaterThan(nameBox.y)
-    // …and the volume on the line under them, because the volume is why this line is not
-    // another line of the same perfume.
-    expect(volumeBox.y).toBeGreaterThan(nameBox.y + nameBox.height - 1)
+    // Section 1 · the photograph, and to its right the title, with the volume on the line
+    // directly under it — the two are set without the space they used to carry (owner
+    // request), so the volume stays part of the title it belongs to.
+    expect(volumeBox.y).toBeGreaterThan(titleBox.y + titleBox.height - 1)
+    expect(volumeBox.y - (titleBox.y + titleBox.height)).toBeLessThan(12)
 
     // Sections 1, 2, 3, in that order from the left edge to the right one.
-    expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(step.x + 1)
+    expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(step.x + 1)
     expect(step.x + step.width).toBeLessThanOrEqual(sum.x + 1)
     expect(sum.x + sum.width).toBeLessThanOrEqual(trash.x)
-    // The basket is not crowded against the money (owner: "with some spacing").
-    expect(trash.x - (sum.x + sum.width)).toBeGreaterThanOrEqual(12)
+    // The distance from the quantity selector to the money and the distance from the money to
+    // the basket are the same distance (owner request) — nothing in this row is clustered.
+    const gapToMoney = sum.x - (step.x + step.width)
+    const gapToBasket = trash.x - (sum.x + sum.width)
+    expect(gapToBasket).toBeGreaterThanOrEqual(12)
+    expect(Math.abs(gapToMoney - gapToBasket)).toBeLessThanOrEqual(2)
     // and it is the last thing in the row: the row ends where the basket ends.
     expect(rowBox.x + rowBox.width - (trash.x + trash.width)).toBeLessThan(2)
 
@@ -331,19 +333,18 @@ test.describe('cart', () => {
       expect(box.y + box.height).toBeGreaterThan(waist)
     }
 
-    // The brand and the name are one voice (owner request): same typeface, same size — and
-    // both are links, one to the perfume and one to the shelf of the brand.
+    // The title wears the voice of the card — the serif, grown from the 18 px it used to be
+    // (owner request) — and it is a link, so it takes the colour of a way.
     const voice = (el: HTMLElement) => ({
       family: getComputedStyle(el).fontFamily,
       size: getComputedStyle(el).fontSize,
+      colour: getComputedStyle(el).color,
     })
-    const nameVoice = await name.evaluate(voice)
-    const brandVoice = await brand.evaluate(voice)
-    expect(brandVoice.family).toBe(nameVoice.family)
-    expect(brandVoice.size).toBe(nameVoice.size)
-    // Grown from the 18 px the name used to be, as the owner asked.
-    expect(parseFloat(nameVoice.size)).toBeGreaterThanOrEqual(20)
-    expect(await brand.getAttribute('href')).toContain('/catalogue?brand=Maison')
+    const titleVoice = await title.evaluate(voice)
+    expect(titleVoice.family).toContain('Cormorant Garamond')
+    expect(parseFloat(titleVoice.size)).toBeGreaterThanOrEqual(20)
+    expect(titleVoice.colour).not.toBe('rgb(0, 0, 0)')
+    expect(await title.getAttribute('href')).toContain('/products/p-1')
     // The photograph grew with them.
     expect(photo.width).toBeGreaterThanOrEqual(96)
   })

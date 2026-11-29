@@ -17,6 +17,7 @@ import { Page } from '@/components/layout/Page'
 import { Button } from '@/components/ui/Button'
 import { buttonClass } from '@/components/ui/button-styles'
 import { ErrorState } from '@/components/ui/ErrorState'
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useBeforeUnload } from '@/components/ui/useBeforeUnload'
 import { toAppError, type AppError } from '@/lib/errors'
 import { strings } from '@/lib/strings'
@@ -170,17 +171,36 @@ export function CheckoutPage() {
             <h2 id="checkout-delivery" className="text-xs uppercase tracking-[0.2em] text-muted">
               {strings.checkout.deliveryTitle}
             </h2>
-            <p className="mt-3 max-w-prose text-sm text-muted">{strings.checkout.prefillHint}</p>
 
-            <div className="mt-6 max-w-3xl">
-              <DeliveryFields form={form} busy={busy} />
-            </div>
+            {form.formState.isLoading ? (
+              // The fields arrive with the profile, so nothing can be typed into a field that
+              // is about to be filled — the values a user starts to type would be reset.
+              <div aria-busy="true" className="mt-6 max-w-3xl">
+                <p className="text-sm text-muted">{strings.checkout.loadingFields}</p>
+                <div className="mt-5 grid gap-5 sm:grid-cols-2">
+                  {[0, 1, 2, 3].map((index) => (
+                    <div key={index} className="flex flex-col gap-2">
+                      <Skeleton className="h-3 w-24" />
+                      <Skeleton className="h-11 w-full" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <>
+                <p className="mt-3 max-w-prose text-sm text-muted">{strings.checkout.prefillHint}</p>
 
-            <Button type="submit" className="mt-8 px-8" disabled={blocked || busy} aria-busy={busy}>
-              {strings.checkout.toConfirm}
-            </Button>
+                <div className="mt-6 max-w-3xl">
+                  <DeliveryFields form={form} busy={busy} />
+                </div>
 
-            {blocked ? <p className="mt-3 text-sm text-danger">{strings.cart.checkoutBlocked}</p> : null}
+                <Button type="submit" className="mt-8 px-8" disabled={blocked || busy} aria-busy={busy}>
+                  {strings.checkout.toConfirm}
+                </Button>
+
+                {blocked ? <p className="mt-3 text-sm text-danger">{strings.cart.checkoutBlocked}</p> : null}
+              </>
+            )}
           </section>
         ) : (
           <CheckoutReview
@@ -199,7 +219,7 @@ export function CheckoutPage() {
               ) : null
             }
             busy={busy}
-            disabled={blocked || unconfirmed}
+            disabled={blocked || unconfirmed || busy}
             onEditDelivery={editDelivery}
           />
         )}

@@ -401,9 +401,9 @@ test.describe('catalogue filters', () => {
     await expect(first).toContainText('Nez Noir')
     await expect(first).toContainText('Арома 1')
 
-    // The two lines are two voices (owner request): the name in the serif the perfume is sold
-    // by, the brand in Inter — the voice this app writes brands in everywhere else — same size,
-    // same weight, quieter by colour, and in capitals.
+    // The two lines are one voice (owner request): the brand is set exactly like the name —
+    // the serif the perfume is sold by, same size, same weight, same colour — and nothing is
+    // drawn in capitals. What separates them is only the order: the name owns the first line.
     const type = await first.evaluate((el) => {
       const read = (node: Element) => {
         const cs = getComputedStyle(node)
@@ -425,17 +425,16 @@ test.describe('catalogue filters', () => {
           productName.getBoundingClientRect().bottom <= brand.getBoundingClientRect().top,
       }
     })
-    expect(type.brand.family).toContain('Inter')
-    expect(type.brand.family).not.toContain('Cormorant')
-    expect(type.name.family).toContain('Cormorant Garamond')
+    expect(type.brand.family).toBe(type.name.family)
+    expect(type.brand.family).toContain('Cormorant Garamond')
     expect(type.brand.size).toBe(type.name.size)
     expect(type.brand.weight).toBe(type.name.weight)
     expect(type.brand.tracking).toBe(type.name.tracking)
-    // …and the brand is the muted of the two, which is most of what separates them now.
-    expect(type.brand.color).not.toBe(type.name.color)
-    // Capitals for the brand, as the owner asked. The transform draws them; the word in the
-    // DOM stays as the backend spells it, so the card is still named after the real brand.
-    expect(type.brand.transform).toBe('uppercase')
+    // …and the two are the same colour: nothing about the brand is set apart (owner request).
+    expect(type.brand.color).toBe(type.name.color)
+    // No capitals: the word is drawn the way the backend spells it, and the DOM text is that
+    // same word, so the card is still named after the real brand.
+    expect(type.brand.transform).toBe('none')
     expect(type.name.transform).toBe('none')
     await expect(tile(page, 2).locator('p').first().locator('span').nth(1)).toHaveText('Maison Zoria')
     expect(type.nameOnTheFirstLine).toBe(true)
@@ -1178,7 +1177,7 @@ test.describe('quick add under a card', () => {
       '1 товар в корзине',
     )
     await page.goto('/cart')
-    await expect(page.getByText('Арома 2', { exact: true })).toBeVisible()
+    await expect(page.getByText('Maison Zoria Арома 2', { exact: true })).toBeVisible()
     await expect(page.getByText('100 мл', { exact: true })).toBeVisible()
   })
 

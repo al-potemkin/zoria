@@ -345,6 +345,7 @@ export const strings = {
     itemsTitle: 'Состав заказа',
     deliveryTitle: 'Доставка',
     prefillHint: 'Данные подставлены из вашего профиля — можно изменить.',
+    loadingFields: 'Загружаем данные из профиля…',
     quantity: 'Кол-во',
     fields: {
       recipientName: 'Имя получателя',

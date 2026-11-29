@@ -109,7 +109,7 @@ export function ProductPage() {
               this is the one heading a customer came to read (owner request). The «<h1>» stays
               the product name alone, so the page keeps one unambiguous accessible heading.
             */}
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col">
               {product.brand ? (
                 <p className="font-sans text-[13px] uppercase tracking-[0.2em] text-muted">
                   {product.brand}

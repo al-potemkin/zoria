@@ -366,7 +366,7 @@ test.describe('product page', () => {
     await expect(cartLink(page)).toContainText('1 товар в корзине')
 
     await page.goto('/cart')
-    const line = page.locator('li').filter({ has: page.getByRole('link', { name: 'Écharde', exact: true }) })
+    const line = page.locator('li').filter({ has: page.getByRole('link', { name: /Maison Zoria Écharde/ }) })
     await expect(line.filter({ hasText: '100 мл' })).toBeVisible()
     // The cart prices the line with the gateway value for that SKU, not with the tile price.
     await expect(page.locator('main')).toContainText(price(5400))
