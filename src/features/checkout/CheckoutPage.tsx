@@ -167,7 +167,12 @@ export function CheckoutPage() {
         />
 
         {step === 'form' ? (
-          <section aria-labelledby="checkout-delivery" className="mt-14">
+          <section
+            aria-labelledby="checkout-delivery"
+            // `.content-in` — the step below the composition changes as a step (owner request):
+            // the review fading in says “this is the next thing”, not “the page reloaded”.
+            className="content-in mt-14"
+          >
             <h2 id="checkout-delivery" className="text-xs uppercase tracking-[0.2em] text-muted">
               {strings.checkout.deliveryTitle}
             </h2>
@@ -190,7 +195,7 @@ export function CheckoutPage() {
               <>
                 <p className="mt-3 max-w-prose text-sm text-muted">{strings.checkout.prefillHint}</p>
 
-                <div className="mt-6 max-w-3xl">
+                <div className="content-in mt-6 max-w-3xl">
                   <DeliveryFields form={form} busy={busy} />
                 </div>
 

@@ -104,7 +104,10 @@ export function CataloguePage() {
             </div>
           ) : (
             <>
-              <div className="mt-4 grid grid-cols-2 gap-x-5 gap-y-10 md:grid-cols-3 xl:grid-cols-4">
+              {/* `.content-in`: the tiles fade in when they replace the skeleton — and not when a
+                  filter changes, because TanStack keeps this node in the DOM while it refetches
+                  (a grid that blinked on every tick would be worse than no animation at all). */}
+              <div className="content-in mt-4 grid grid-cols-2 gap-x-5 gap-y-10 md:grid-cols-3 xl:grid-cols-4">
                 {tiles.map((tile) => (
                   <ProductTile key={tile.id} tile={tile} />
                 ))}

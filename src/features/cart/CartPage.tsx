@@ -36,7 +36,7 @@ export function CartPage() {
       </header>
 
       {count === 0 ? (
-        <div className="mt-8 flex flex-col items-start gap-6 border-t-2 border-ink pt-10">
+        <div className="content-in mt-8 flex flex-col items-start gap-6 border-t-2 border-ink pt-10">
           <h2 className="text-xl">{strings.cart.empty}</h2>
           <p className="max-w-prose text-muted">{strings.cart.emptyHint}</p>
           <Link to="/catalogue" className={buttonClass('primary')}>

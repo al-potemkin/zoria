@@ -199,6 +199,38 @@
       transition: none;
     }
   }
+
+  /* Navigation and arrival (owner request). Two classes, one for each thing that begins to
+     exist:
+
+     `.page-in` is on `<main>`, which is re-created on every route change (`key={pathname}` in
+     `AppLayout`) — the page arriving. `.content-in` is on a block the page creates when server
+     data replaces its skeleton — an arrival *inside* a page. Two names because they answer two
+     different questions at the call site; one rule because the effect is deliberately the same.
+
+     Both are `@starting-style` fades, so there is no JavaScript state machine, no timeout and
+     nothing to keep in step: a node that is created travels, a node that is merely re-fetched
+     (TanStack keeps it in the DOM) does not, which is what keeps a background refetch from
+     blinking. The catalogue is the reason `key` is the pathname and not the whole URL: a
+     filter writes `?brand=…`, the page must not be re-created under the customer, and so the
+     grid does not re-fade while they tick boxes.
+
+     Nothing here moves an element. A page-wide rise would be six pixels of layout travelling
+     under the customer's hand on every navigation — and it would make every coordinate in the
+     app temporarily wrong, a tax the whole test suite pays (measured: a tile box read during
+     the rise is 5 px off the panel that opens under it afterwards). A fade says “this has
+     arrived” without shifting anything, and it costs a compositor nothing. */
+  .page-in,
+  .content-in {
+    transition: opacity var(--default-transition-duration) var(--default-transition-timing-function);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .page-in,
+    .content-in {
+      transition: none;
+    }
+  }
 }
 
 /* The first frame of the way in — written outside every `@layer` on purpose.
@@ -213,6 +245,14 @@
    `opacity-0` utility's to decide. */
 @starting-style {
   .fade-pop {
+    opacity: 0;
+  }
+
+  /* The same courtesy for the two classes above, and for the same reason: written outside
+     every layer, because a starting style in a layer is outranked by the utilities on the
+     very element it is meant to animate. */
+  .page-in,
+  .content-in {
     opacity: 0;
   }
 }

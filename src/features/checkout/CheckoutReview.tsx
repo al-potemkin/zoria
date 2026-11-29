@@ -33,7 +33,7 @@ const rows: { key: keyof DeliveryForm; label: string }[] = [
  */
 export function CheckoutReview({ delivery, notice, failure, busy, disabled, onEditDelivery }: CheckoutReviewProps) {
   return (
-    <section aria-labelledby="checkout-review" className="mt-10">
+    <section aria-labelledby="checkout-review" className="content-in mt-10">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
         <h2 id="checkout-review" className="text-xs uppercase tracking-[0.2em] text-muted">
           {strings.checkout.deliveryTitle}

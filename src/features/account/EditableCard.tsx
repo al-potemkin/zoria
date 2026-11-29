@@ -97,7 +97,7 @@ export function EditableCard<F extends string>({
       ) : null}
 
       {!editing && !isLoading && empty ? (
-        <div className="mt-3">
+        <div className="content-in mt-3">
           <p className="text-ink">{empty.message}</p>
           {empty.hint ? <p className="mt-1 text-sm text-muted">{empty.hint}</p> : null}
         </div>
@@ -105,8 +105,12 @@ export function EditableCard<F extends string>({
 
       {/* `hidden` rather than unmounting: a customer who saves and reads the card again finds
           the same DOM they left, and the announced value is the one on screen. */}
+      {/* `.content-in` on the three things this card swaps between (owner request): the saved
+          values arriving after the read, and the form opening over them. Nothing here moves —
+          the card sits among others on one page, and a block that rises while its neighbours
+          do not would read as a glitch. */}
       {!editing && !isLoading && !empty ? (
-        <dl className="mt-3 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+        <dl className="content-in mt-3 grid gap-x-8 gap-y-3 sm:grid-cols-2">
           {rows.map((row) => (
             <div key={row.label} className="flex flex-col gap-0.5">
               <dt className="text-sm text-muted">{row.label}</dt>
@@ -119,7 +123,7 @@ export function EditableCard<F extends string>({
       ) : null}
 
       {editing ? (
-        <form className="mt-4 flex flex-col gap-4" noValidate onSubmit={submit}>
+        <form className="content-in mt-4 flex flex-col gap-4" noValidate onSubmit={submit}>
           <div className="grid gap-4 sm:grid-cols-2">
             {fields.map((field) => (
               <Input

@@ -63,7 +63,7 @@ export function OrderPage() {
   const offered = orderActions(view.status)
 
   return (
-    <Page>
+    <Page className="content-in">
       <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
         <h1 className="text-3xl">{strings.order.title}</h1>
         <ToHistory />

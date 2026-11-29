@@ -85,7 +85,7 @@ export function ProductPage() {
     .replace('{brand}', product.brand)
 
   return (
-    <Page>
+    <Page className="content-in">
       <Link
         to="/catalogue"
         className="inline-flex min-h-11 items-center gap-1 text-sm text-accent hover:underline"

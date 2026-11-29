@@ -71,7 +71,7 @@ export function OrderHistory() {
 
       {view && view.orders.length > 0 ? (
         <>
-          <ul className="mt-2">
+          <ul className="content-in mt-2">
             {view.orders.map((order) => (
               <li key={order.id} className="border-b border-sand">
                 <Link
