@@ -13,6 +13,7 @@ import { useFacets, useProductPage } from '@/features/catalogue/queries'
 import { activeSort, PAGE_SIZE, type ProductSort } from '@/features/catalogue/filters'
 import { useCatalogueFilters } from '@/features/catalogue/useCatalogueFilters'
 import { toAppError } from '@/lib/errors'
+import { pageBackgrounds } from '@/lib/page-backgrounds'
 import { strings } from '@/lib/strings'
 
 const SORT_VALUES: ProductSort[] = ['NEWEST', 'PRICE_ASC', 'PRICE_DESC', 'NAME']
@@ -28,7 +29,7 @@ export function CataloguePage() {
   const showError = products.error ? toAppError(products.error) : null
 
   return (
-    <Page>
+    <Page background={pageBackgrounds.catalogue}>
       {/* One hairline does both jobs: it closes the page title and opens the row of tools, so
           the line under «Каталог» is the same line the sort control sits under. */}
       <h1 className="border-b border-sand pb-2 text-3xl">{strings.catalogue.title}</h1>

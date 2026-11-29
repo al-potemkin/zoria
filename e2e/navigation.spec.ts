@@ -111,31 +111,42 @@ type Arrival = {
   last: number
   /** Distance from the top of the viewport, first and last frame. Equal means nothing moved. */
   top: { first: number; last: number }
+  /** How long the node was being animated, as observed. A lower bound: watching starts late. */
+  ms: number
   /** Transition property names the browser reported running on the node. */
   running: string[]
 }
 
 const SAMPLE_MS = 4
+/** How long to keep watching after the node appears, at minimum. */
 const WINDOW_MS = 240
+/** …and at most: the travel is over when the browser says it is, whatever the token says. */
+const PATIENCE_MS = 4_000
 
 /**
  * Reads one node the only way that answers the question: from inside the page, while it is
  * happening. Watches for `selector` to be created — or, if it is already in the page, for it to
- * be **replaced** by a new node, which is what a route change does to `<main>` — and then
- * samples its computed opacity for a quarter of a second.
+ * be **replaced** by a new node, which is what a route change does to `<main>` — then samples
+ * its computed opacity until the browser stops animating it.
+ *
+ * The window is open-ended rather than fixed because the duration is a design token, not a fact
+ * about the app: a test must not fail because the token was raised. What it must not do is
+ * settle while the node is still moving, which is why `last` is read after the animations stop.
  *
  * Timers rather than `requestAnimationFrame`, so the reading does not depend on the compositor
  * deciding to draw a frame.
  */
 function watchArrival(page: Page, selector: string, timeoutMs = 15_000): Promise<Arrival> {
   return page.evaluate(
-    ({ css, timeout, every, window }) =>
+    ({ css, timeout, every, window, patience }) =>
       new Promise<Arrival>((resolve, reject) => {
         const deadline = performance.now() + timeout
         const before = document.querySelector(css)
         const frames: number[] = []
         const tops: number[] = []
         const running = new Set<string>()
+        let animating = 0
+        let watchedMs = 0
         const failed = (because: string): void => reject(new Error(`${css} ${because}`))
 
         /** One frame of the truth: the opacity the browser is really at, and what it is doing. */
@@ -144,7 +155,9 @@ function watchArrival(page: Page, selector: string, timeoutMs = 15_000): Promise
           if (!node) return false
           frames.push(Number(getComputedStyle(node).opacity))
           tops.push(node.getBoundingClientRect().top)
-          for (const animation of node.getAnimations()) {
+          const animations = node.getAnimations()
+          animating = animations.length
+          for (const animation of animations) {
             const property = (animation as { transitionProperty?: string }).transitionProperty
             if (property) running.add(property)
           }
@@ -158,6 +171,7 @@ function watchArrival(page: Page, selector: string, timeoutMs = 15_000): Promise
             max: Math.max(...frames),
             last: frames[frames.length - 1] as number,
             top: { first: tops[0] as number, last: tops[tops.length - 1] as number },
+            ms: watchedMs,
             running: [...running],
           })
         }
@@ -167,7 +181,9 @@ function watchArrival(page: Page, selector: string, timeoutMs = 15_000): Promise
           const started = performance.now()
           const tick = (): void => {
             if (!read()) return failed('left the page mid-window')
-            if (performance.now() - started < window) {
+            const elapsed = performance.now() - started
+            watchedMs = elapsed
+            if ((animating > 0 || elapsed < window) && elapsed < patience) {
               setTimeout(tick, every)
               return
             }
@@ -192,7 +208,7 @@ function watchArrival(page: Page, selector: string, timeoutMs = 15_000): Promise
 
         hunt()
       }),
-    { css: selector, timeout: timeoutMs, every: SAMPLE_MS, window: WINDOW_MS },
+    { css: selector, timeout: timeoutMs, every: SAMPLE_MS, window: WINDOW_MS, patience: PATIENCE_MS },
   )
 }
 
@@ -211,6 +227,15 @@ const animationsOf = (page: Page, selector: string) =>
   }, selector)
 
 const tile = (page: Page, index: number) => page.getByRole('link', { name: new RegExp(`Арома ${index}`) })
+
+/** Until the browser itself says `<main>` has stopped moving. How long an arrival lasts is a
+ * design token, so a test must wait for the fact rather than guess the number. */
+const waitForStill = (page: Page): Promise<void> =>
+  page
+    .waitForFunction(() => document.querySelector('main')?.getAnimations().length === 0, undefined, {
+      timeout: 5_000,
+    })
+    .then(() => undefined)
 
 test.describe('moving between pages', () => {
   test.beforeEach(async ({ page }) => {
@@ -245,6 +270,10 @@ test.describe('moving between pages', () => {
     expect(arrival.running).not.toContain('transform')
     expect(arrival.top.last).toBe(arrival.top.first)
 
+    // And it takes its time: longer than the app's 200 ms default for a small control, which
+    // is the owner's request written down. `ms` is a lower bound, so the bound is generous.
+    expect(arrival.ms).toBeGreaterThan(200)
+
     // And the header is the same node it always was, not fading. Only `<main>` is keyed by the
     // route, which is what makes this a page moving inside a site that stays.
     expect(await animationsOf(page, 'header')).toMatchObject({ opacity: 1, running: [] })
@@ -256,7 +285,7 @@ test.describe('moving between pages', () => {
     await expect(tile(page, 1)).toBeVisible()
 
     // Nothing is animating before, so the reading afterwards means something.
-    await page.waitForTimeout(300)
+    await waitForStill(page)
     expect(await animationsOf(page, 'main')).toMatchObject({ opacity: 1, running: [] })
 
     const brands = page.getByRole('group', { name: 'Бренд' })

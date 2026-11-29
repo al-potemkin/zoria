@@ -67,6 +67,12 @@
   /* Motion: calm 150–250 ms, decelerating. */
   --default-transition-duration: 200ms;
   --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* A page arriving is a bigger thing than a button responding, so it is allowed more time
+     (owner request: the transitions were too quick). Pop-ups, hovers and every `transition-*`
+     utility keep `--default-transition-duration`; the two arrival classes below are the only
+     readers of this one. */
+  --page-transition-duration: 450ms;
 }
 
 @layer components {
@@ -222,7 +228,7 @@
      arrived” without shifting anything, and it costs a compositor nothing. */
   .page-in,
   .content-in {
-    transition: opacity var(--default-transition-duration) var(--default-transition-timing-function);
+    transition: opacity var(--page-transition-duration) var(--default-transition-timing-function);
   }
 
   @media (prefers-reduced-motion: reduce) {

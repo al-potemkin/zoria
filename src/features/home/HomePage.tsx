@@ -8,6 +8,7 @@ import { toTiles } from '@/features/catalogue/mappers'
 import { useProductPage } from '@/features/catalogue/queries'
 import { defaultFilters } from '@/features/catalogue/filters'
 import { toAppError } from '@/lib/errors'
+import { pageBackgrounds } from '@/lib/page-backgrounds'
 import { strings } from '@/lib/strings'
 
 /** How many of the first catalogue page are shown on the home page. */
@@ -31,7 +32,7 @@ export function HomePage() {
   const showError = products.error ? toAppError(products.error) : null
 
   return (
-    <Page>
+    <Page background={pageBackgrounds.home}>
       <section className="max-w-3xl">
         <p className="text-xs uppercase tracking-[0.3em] text-muted">{strings.home.heroKicker}</p>
 
