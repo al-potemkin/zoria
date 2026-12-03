@@ -5,7 +5,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { genderLabel, scentLabel } from '@/lib/labels'
 import { formatPrice } from '@/lib/format'
 import { strings } from '@/lib/strings'
-import { scrollbarSkin } from '@/features/catalogue/filter-styles'
+import { scrollbarSkin } from '@/components/ui/scrollbar-skin'
 import type { CatalogueFilters, FacetsDto } from '@/features/catalogue/filters'
 
 type FilterPanelProps = {

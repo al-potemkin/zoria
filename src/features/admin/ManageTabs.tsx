@@ -1,22 +1,23 @@
-import { NavLink } from 'react-router'
+import { Link, NavLink } from 'react-router'
+import { buttonClass } from '@/components/ui/button-styles'
 import { panelsForRoles } from '@/features/admin/navigation'
 import { useAuth } from '@/lib/auth/context'
 import { strings } from '@/lib/strings'
 
 /**
- * The role tabs of the management section (requirements, "Navigation"): one tab per role the
- * token carries, each one a real URL under the cabinet. `NavLink` supplies `aria-current`, so
- * the active tab is stated in words and not only by an underline.
+ * The role tabs of the management panels (requirements, "Navigation"): one tab per role the token
+ * carries, each one a real URL under the cabinet, on the page of every panel. `NavLink` supplies
+ * `aria-current`, so the active tab is stated in words and not only by an underline.
  *
- * Two places render it and they are deliberately not two components: the «Управление» block in
- * the cabinet and the bar at the top of every panel list the same links, so they must look and
- * behave the same.
+ * One panel means no bar at all (owner request, 2026-12-02: the lone «Склад» on the warehouse page
+ * was a button to the page the manager was already standing in). Two roles mean two tabs, and then
+ * the bar is the only way between them that does not go back through the cabinet.
  */
 export function ManageTabs() {
   const { roles } = useAuth()
   const panels = panelsForRoles(roles)
 
-  if (panels.length === 0) return null
+  if (panels.length < 2) return null
 
   return (
     <nav aria-label={strings.admin.tabs.label} className="-mx-2 flex flex-wrap gap-x-2">
@@ -38,24 +39,34 @@ export function ManageTabs() {
 }
 
 /**
- * The «Управление» block at the bottom of the cabinet. One role means one tab, several roles
- * mean several tabs, and a customer with none of the three roles gets nothing at all — not an
+ * The «Управление» block at the bottom of the cabinet. One role means one entry, several roles
+ * mean several entries, and a customer with none of the three roles gets nothing at all — not an
  * empty heading, not a "no access" note (requirements, "Roles and Navigation").
+ *
+ * Here they are entries into the panels, not tabs of one: the look of the storefront's main link
+ * («Смотреть каталог» on the home page), because a person leaving the cabinet for a panel is
+ * navigating somewhere, not switching a view (owner request, 2026-12-02). Nothing is written under
+ * the heading: which sections exist is the row of buttons, and who may open them the server
+ * decides — a sentence saying so explained the permissions model to nobody (same request).
  */
 export function ManagerSection() {
   const { roles } = useAuth()
-  // The heading is said only when there is something under it: `ManageTabs` renders nothing for
-  // a role with no panel, and an empty «Управление» would be a promise with nothing behind it.
-  if (panelsForRoles(roles).length === 0) return null
+  // The heading is said only when there is something under it: a panel list that is empty would
+  // be a promise with nothing behind it.
+  const panels = panelsForRoles(roles)
+  if (panels.length === 0) return null
 
   return (
     <section aria-labelledby="account-manage" className="pt-8">
       <h2 id="account-manage" className="text-2xl">
         {strings.admin.sectionTitle}
       </h2>
-      <p className="mt-1 text-sm text-muted">{strings.admin.sectionHint}</p>
-      <div className="mt-3">
-        <ManageTabs />
+      <div className="mt-4 flex flex-wrap gap-3">
+        {panels.map((panel) => (
+          <Link key={panel.role} to={panel.to} className={buttonClass('primary', 'px-6')}>
+            {panel.label}
+          </Link>
+        ))}
       </div>
     </section>
   )

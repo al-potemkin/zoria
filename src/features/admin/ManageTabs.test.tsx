@@ -7,7 +7,7 @@ import { AuthContext, type AuthValue } from '@/lib/auth/context'
 import { strings } from '@/lib/strings'
 
 /**
- * The «Управление» block (requirements, "Roles and Navigation"): one tab per role, nothing at
+ * The «Управление» block (requirements, "Roles and Navigation"): one entry per role, nothing at
  * all for a customer. Only the stock panel is built today, so a role whose panel is still ahead
  * of us (F10a, F10c) is listed here but not offered — see `navigation.ts`.
  */
@@ -49,6 +49,15 @@ describe('ManagerSection', () => {
     expect(stockTab().getAttribute('href')).toBe('/account/manage/stock')
   })
 
+  it('wears the look of the storefront’s main link, not of a tab (owner request)', () => {
+    renderWith(['INVENTORY_MANAGER'])
+
+    // The accent fill of `buttonClass('primary')` — what «Смотреть каталог» on the home page
+    // wears. A class assertion is the only way to name a look without a browser.
+    expect(stockTab().className).toContain('bg-accent')
+    expect(stockTab().className).toContain('text-ivory')
+  })
+
   it('offers only the panels this build has, whatever else the token carries', () => {
     renderWith(['INVENTORY_MANAGER', 'PRODUCT_MANAGER', 'ORDER_MANAGER'])
 
@@ -65,8 +74,10 @@ describe('ManagerSection', () => {
 })
 
 describe('ManageTabs', () => {
-  it('marks the panel a manager is standing in', () => {
-    render(
+  it('renders no bar where there is only one panel — a tab to the page one stands on (owner)', () => {
+    const { container } = render(
+      // The warehouse page with the only role whose panel is built: the lone «Склад» used to be
+      // a link to this very page.
       <MemoryRouter initialEntries={['/account/manage/stock']}>
         <AuthContext.Provider value={authStub(['INVENTORY_MANAGER'])}>
           <ManageTabs />
@@ -74,7 +85,7 @@ describe('ManageTabs', () => {
       </MemoryRouter>,
     )
 
-    expect(stockTab().getAttribute('aria-current')).toBe('page')
+    expect(container).toBeEmptyDOMElement()
   })
 
   it('renders nothing where there is no panel, so a page has no empty navigation', () => {

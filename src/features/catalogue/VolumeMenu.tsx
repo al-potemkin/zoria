@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 import { strings } from '@/lib/strings'
 import { useFadePresence } from '@/components/ui/useFadePresence'
-import { scrollbarSkin } from '@/features/catalogue/filter-styles'
+import { scrollbarSkin } from '@/components/ui/scrollbar-skin'
 import { volumeLabel } from '@/features/product-details/mappers'
 import type { ProductVariantView } from '@/features/product-details/mappers'
 

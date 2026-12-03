@@ -387,6 +387,19 @@ describe('AccountPage — order history', () => {
     expect(within(row()).getByText(textIs(formatPrice(6500)))).toBeInTheDocument()
   })
 
+  it('scrolls the list after five rows instead of growing the cabinet (owner request)', async () => {
+    renderPage()
+    await waitFor(() => expect(row()).toBeInTheDocument())
+
+    const list = row().closest('ul')
+    expect(list).not.toBeNull()
+    expect(list?.className).toContain('overflow-y-auto')
+    // Five rows of this markup, each measured at 85 px in Chromium.
+    expect(list?.className).toContain('max-h-[425px]')
+    // The same skin the filter block of the catalogue wears.
+    expect(list?.className).toContain('scrollbar-width:thin')
+  })
+
   it('shows placeholders while the list is loading', () => {
     ordersApi.fetchOrders.mockReturnValue(new Promise<never>(() => undefined))
 

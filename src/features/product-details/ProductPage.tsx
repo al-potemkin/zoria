@@ -172,25 +172,26 @@ export function ProductPage() {
               />
             )}
 
-            {/* A hidden product is information, never a purchase (owner, 2026-12-02): the
-                manager who can see it reads its volumes and prices, but there is no button —
-                `toCartLine` refuses on the same fact, so a line cannot be built anywhere. */}
+            {/* A hidden product is information, never a purchase (owner, 2026-12-02): the manager
+                who can see it reads its volumes and prices, but there is no button — `toCartLine`
+                refuses on the same fact, so a line cannot be built anywhere.
+
+                Where the button would have stood, the refusal and the article take **one** line
+                (owner request): the notice belongs beside the code, not above it, and the code
+                stays where it always is at the right edge of the measure instead of being pushed
+                down by a sentence. */}
             {variant ? (
               product.active ? (
-                <AddToCartButton product={product} variant={variant} className="mt-4" />
+                <>
+                  <AddToCartButton product={product} variant={variant} className="mt-4" />
+                  <SkuLine sku={variant.sku} className="mt-2" />
+                </>
               ) : (
-                <p className="mt-4 text-sm text-muted">{strings.common.notOnStorefront}</p>
+                <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <p className="text-sm text-muted">{strings.common.notOnStorefront}</p>
+                  <SkuLine sku={variant.sku} />
+                </div>
               )
-            ) : null}
-
-            {/* The code is the receipt of the decision, so it is written after the press rather
-                than before it: still the right edge of the menu's measure, still the size of
-                the selected variant. */}
-            {variant ? (
-              <p className="mt-2 text-right text-[11px] text-muted">
-                {strings.product.skuLabel}:{' '}
-                <span className="font-medium">{variant.sku}</span>
-              </p>
             ) : null}
           </div>
 
@@ -223,6 +224,21 @@ function ProductNotFound() {
         </Link>
       </div>
     </Page>
+  )
+}
+
+/**
+ * The article of the variant on screen — the receipt of the decision, so it is written after the
+ * press rather than before it: still the right edge of the menu's measure, still the size of the
+ * selected variant. Both the buyable page and the refused one carry it, which is the whole reason
+ * it has a name of its own.
+ */
+function SkuLine({ sku, className = '' }: { sku: string; className?: string }) {
+  return (
+    <p className={`text-right text-[11px] text-muted ${className}`}>
+      {strings.product.skuLabel}:{' '}
+      <span className="font-medium">{sku}</span>
+    </p>
   )
 }
 

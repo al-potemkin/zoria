@@ -341,8 +341,6 @@ export const strings = {
    */
   admin: {
     sectionTitle: 'Управление',
-    /** Says what the block is without promising rights the frontend does not have (AGENTS.md §3). */
-    sectionHint: 'Разделы зависят от роли сотрудника. Права проверяет сервер.',
     tabs: {
       label: 'Разделы управления',
       /** Keys are the realm role names, like `order.status` keys are backend status values. */
@@ -372,10 +370,9 @@ export const strings = {
     },
     stock: {
       title: 'Склад',
-      /** Says up front why a number here and the flag in the catalogue can disagree (Kafka). */
-      hint: 'Количества на складе. Флаг «в наличии» в каталоге приходит с задержкой.',
       filter: {
         productId: 'Код товара',
+        /** Stands inside the field as the placeholder (owner request), not under it. */
         productIdHint: 'UUID товара из каталога',
         apply: 'Показать',
         clear: 'Сбросить фильтр',

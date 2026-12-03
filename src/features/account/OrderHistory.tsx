@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { Button } from '@/components/ui/Button'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { Price } from '@/components/ui/Price'
+import { scrollbarSkin } from '@/components/ui/scrollbar-skin'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { orderStatusLabel } from '@/features/orders/order-status'
 import { useOrderHistory } from '@/features/orders/queries'
@@ -62,7 +63,20 @@ export function OrderHistory() {
 
       {view && view.orders.length > 0 ? (
         <>
-          <ul className="content-in mt-2">
+          {/* Five rows, then the list scrolls (owner request) — with the one scrollbar skin of
+              the app (the filter block's), so a scrollable region looks like the other one.
+
+              `425px` is five rows of this markup and no more: a row measures **85 px** in Chromium
+              (`py-4` top and bottom = 32, the date line `text-sm` = 20, its 2 px gap, the status
+              line `text-lg` = 30, plus the 1 px rule) — measured in a browser, not derived, because
+              the same row at 375 px wraps the total onto a second line and stands taller. That is
+              the price of a cap written in pixels: at a phone width fewer than five rows are
+              visible, and the scrollbar — not a cut-off row — is what says so.
+              `overscroll-contain` keeps a flick inside the list instead of throwing the whole
+              cabinet up and down behind it. */}
+          <ul
+            className={`content-in mt-2 max-h-[425px] overflow-y-auto overscroll-contain pr-1.5 ${scrollbarSkin}`}
+          >
             {view.orders.map((order) => (
               <li key={order.id} className="border-b border-sand">
                 <Link

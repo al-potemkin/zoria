@@ -172,6 +172,43 @@ describe('StockPage — the table', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  /**
+   * The name in the row is the way to the perfume (owner request, 2026-12-02) — a link, not a
+   * whole clickable row, because the row already answers two other clicks.
+   */
+  it('takes the manager to the product page from the name in the row', async () => {
+    renderPage()
+    await loaded()
+
+    const link = await screen.findByRole('link', { name: 'Ночной ирис' })
+    expect(link.getAttribute('href')).toBe('/products/p-1')
+
+    fireEvent.click(link)
+    await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('/products/p-1'))
+  })
+
+  it('links the row even when the name could not be read', async () => {
+    productRead.mockRejectedValue(normalizeError(404, {}))
+    renderPage()
+    await loaded()
+
+    // The «—" the name gives up on is still a way into the perfume.
+    fireEvent.click(
+      within(tableRegion()).getByRole('link', { name: strings.admin.table.notSpecified }),
+    )
+    await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('/products/p-1'))
+  })
+
+  /** The example of a UUID stands **inside** the box (owner request), so the toolbar is shorter. */
+  it('holds the UUID example in the field, not under it', async () => {
+    renderPage()
+    await loaded()
+
+    expect(field(strings.admin.stock.filter.productId).placeholder).toBe(
+      strings.admin.stock.filter.productIdHint,
+    )
+  })
+
   it('asks for the next page and leaves that in the URL', async () => {
     list.mockResolvedValue(firstPage([position()], { totalElements: 40, totalPages: 2 }))
     renderPage()

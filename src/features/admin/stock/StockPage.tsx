@@ -1,12 +1,16 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { RefreshCw } from 'lucide-react'
 import { ManageTabs } from '@/features/admin/ManageTabs'
 import { AdminPager } from '@/features/admin/AdminPager'
 import {
+  noLastRowRuleClass,
   rowBusyClass,
   tableClass,
   tableScrollClass,
+  tdActionsClass,
   tdClass,
+  tdCodeClass,
   tdNumberClass,
   thClass,
 } from '@/features/admin/table-styles'
@@ -32,8 +36,11 @@ import { strings } from '@/lib/strings'
  *
  * What the panel is not: a place that decides anything. `available` is the backend's number, the
  * `inStock` flag of the catalogue is set by a Kafka event this request cannot see, and the row of
- * a brand-new variant arrives late — so the panel shows the numbers it was given, says once that
- * they can lag, and offers «Обновить». It never writes a quantity of its own into a row.
+ * a brand-new variant arrives late — so the panel shows the numbers it was given and offers
+ * «Обновить». It never writes a quantity of its own into a row. (The sentence that used to say all
+ * of this above the table left with the owner's 2026-12-02 pass — the panel is the statement.)
+ *
+ * `wide`: six columns of numbers are read across the screen, not in the measure of a paragraph.
  */
 export function StockPage() {
   const { filters, update, clearFilter, hasFilter } = useStockFilters()
@@ -46,11 +53,12 @@ export function StockPage() {
   const isEmpty = !table.isPending && !showError && (view?.rows.length ?? 0) === 0
 
   return (
-    <Page>
+    <Page wide>
       <ManageTabs />
 
-      <h1 className="mt-6 border-b border-sand pb-2 text-3xl">{strings.admin.stock.title}</h1>
-      <p className="mt-2 max-w-prose text-sm text-muted">{strings.admin.stock.hint}</p>
+      {/* `mt-6` is the gap under the tab bar; with one panel there is no bar (see `ManageTabs`)
+          and the title is the page's first element, so the gap is not paid for. */}
+      <h1 className="mt-6 border-b border-sand pb-2 text-3xl first:mt-0">{strings.admin.stock.title}</h1>
 
       {/* The key is the URL's filter value: the back button, «Сбросить фильтр» and a pasted link
           all change it without anyone touching the field, and the field must not go on showing
@@ -82,6 +90,8 @@ export function StockPage() {
           // The row whose dialog is open is muted: it says which position the numbers on screen
           // belong to, and the two buttons of that row are one request too many.
           busySku={dialog?.row.sku ?? null}
+          // The pager opens with a `border-t` of its own: the last row must not add a second one.
+          followedByPager={view.totalPages > 1}
           onAction={(action, row) => setDialog({ action, row })}
         />
       ) : null}
@@ -124,6 +134,11 @@ export function StockPage() {
  * The row of tools above the table. The `productId` field is applied on submit, not per
  * keystroke: the value is a UUID, so nobody types it fast, and every character would otherwise
  * ask the gateway for a page.
+ *
+ * `items-end` is the whole alignment (owner request): the field, «Показать», the page size and
+ * «Обновить» are boxes of one height (`min-h-11`), so aligning their bottoms puts them on one
+ * line with their labels above. That is only true because the field gives back the reserved
+ * message line — nothing here can be invalid, and its hint lives inside the box as a placeholder.
  */
 function Toolbar({
   filters,
@@ -155,7 +170,8 @@ function Toolbar({
       >
         <Input
           label={strings.admin.stock.filter.productId}
-          hint={strings.admin.stock.filter.productIdHint}
+          placeholder={strings.admin.stock.filter.productIdHint}
+          reserveMessageLine={false}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           className="min-w-56 flex-1"
@@ -229,10 +245,13 @@ function TableSkeleton({ rows }: { rows: number }) {
 function StockTable({
   rows,
   busySku,
+  followedByPager,
   onAction,
 }: {
   rows: StockRow[]
   busySku: string | null
+  /** Whether the pager below draws its own rule, which the last row must not repeat. */
+  followedByPager: boolean
   onAction: (action: StockAction, row: StockRow) => void
 }) {
   return (
@@ -242,7 +261,7 @@ function StockTable({
       aria-label={strings.admin.stock.title}
       tabIndex={0}
     >
-      <table className={tableClass}>
+      <table className={`${tableClass} ${followedByPager ? noLastRowRuleClass : ''}`}>
         <thead>
           <tr>
             <th scope="col" className={thClass}>{strings.admin.stock.columns.sku}</th>
@@ -257,7 +276,7 @@ function StockTable({
         <tbody>
           {rows.map((row, index) => (
             <tr key={row.sku !== '' ? row.sku : `row-${index}`} className={row.sku === busySku ? rowBusyClass : undefined}>
-              <th scope="row" className={`${tdClass} font-normal`}>{row.sku || strings.admin.table.notSpecified}</th>
+              <th scope="row" className={tdCodeClass}>{row.sku || strings.admin.table.notSpecified}</th>
               <td className={tdClass}>
                 {/* The name arrives from a second read and may never come (a hidden product is not
                     readable without the PRODUCT_MANAGER role). `productId` is always shown, so the
@@ -272,7 +291,7 @@ function StockTable({
               <td className={`${tdClass} whitespace-nowrap tabular-nums`}>
                 {formatDateTime(row.updatedAt) || strings.admin.table.notSpecified}
               </td>
-              <td className={tdClass}>
+              <td className={tdActionsClass}>
                 <RowActions row={row} onAction={onAction} />
               </td>
             </tr>
@@ -291,9 +310,17 @@ function ProductCell({ productId }: { productId: string }) {
 
   return (
     <div className="flex flex-col gap-0.5">
-      <span className={name ? undefined : 'text-muted'}>
+      {/* The name is the way to the perfume (owner request, 2026-12-02). A link and not the whole
+          row: the row carries two buttons of its own, and a click that could be either a
+          navigation or an action is a click nobody trusts. When the catalogue will not give a name
+          (a hidden product, no PRODUCT_MANAGER role), the id underneath is the link instead, so
+          the row is never a dead end. */}
+      <Link
+        to={`/products/${encodeURIComponent(productId)}`}
+        className="transition-colors hover:text-accent hover:underline motion-reduce:transition-none"
+      >
         {name ?? strings.admin.table.notSpecified}
-      </span>
+      </Link>
       <span className="text-xs text-muted">{productId}</span>
     </div>
   )
@@ -323,17 +350,25 @@ function RowActions({
   onAction: (action: StockAction, row: StockRow) => void
 }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    // One line, whatever the screen: an action that wraps under another is an action the manager
+    // does not see while scrolling sideways (owner request). `min-h-9` over the variant's 44 px is
+    // the compaction the same request asked for; `pointer-coarse:` gives the 44 px target back to a
+    // finger, where a small target is not a preference but a missed press.
+    //
+    // Both carry `!` because of the rule `button-styles.ts` warns about: two utilities for one
+    // property are resolved by generation order, and Tailwind writes `min-h-9` *before* `min-h-11`
+    // — the variant's 44 px would simply win, and the compaction would be invisible.
+    <div className="flex gap-2 whitespace-nowrap">
       <Button
         variant="secondary"
-        className="min-h-11 px-3 text-sm"
+        className="min-h-9! px-3 text-sm pointer-coarse:min-h-11!"
         onClick={() => onAction('receive', row)}
       >
         {strings.admin.stock.actions.receive}
       </Button>
       <Button
         variant="secondary"
-        className="min-h-11 px-3 text-sm"
+        className="min-h-9! px-3 text-sm pointer-coarse:min-h-11!"
         onClick={() => onAction('setOnHand', row)}
       >
         {strings.admin.stock.actions.setOnHand}

@@ -7,10 +7,25 @@ type InputProps = ComponentPropsWithoutRef<'input'> & {
   error?: string
   /** Helper text, e.g. a phone format example. Replaced by the error when there is one. */
   hint?: string
+  /**
+   * Set to `false` in a **row of controls** (a toolbar) where nothing is ever going to be said
+   * under the field: the reserved line would stand between the field and the buttons beside it
+   * and the three boxes would not sit on one line. Every form keeps the default — see the note on
+   * the message line below, which explains why a field that *can* be wrong always reserves it.
+   */
+  reserveMessageLine?: boolean
 }
 
 /** Labelled field: label above, helper/error below, focus ring from the global token. */
-export function Input({ label, error, hint, id, className = '', ...rest }: InputProps) {
+export function Input({
+  label,
+  error,
+  hint,
+  id,
+  className = '',
+  reserveMessageLine = true,
+  ...rest
+}: InputProps) {
   const autoId = useId()
   const inputId = id ?? autoId
 
@@ -47,13 +62,19 @@ export function Input({ label, error, hint, id, className = '', ...rest }: Input
           Chromium lays it out, so hint, error and silence occupy the same height. Empty is
           deliberately not the same as absent. One line is reserved, which every message the app
           writes fits (see the note on `strings.checkout.errors.phone`); a long server `errors[]`
-          sentence can still wrap and grow the row by a second line. */}
-      <p
-        id={error ? errorId : hint ? hintId : undefined}
-        className={`min-h-[1.3125rem] ${error ? 'text-sm text-danger' : 'text-xs text-muted'}`}
-      >
-        {error ?? hint ?? ''}
-      </p>
+          sentence can still wrap and grow the row by a second line.
+
+          `reserveMessageLine={false}` gives the line back to the layout — the only caller that
+          asks is the toolbar of the warehouse panel, where a field cannot be wrong and the line
+          would only be a gap between the box and the buttons beside it. */}
+      {error || hint || reserveMessageLine ? (
+        <p
+          id={error ? errorId : hint ? hintId : undefined}
+          className={`min-h-[1.3125rem] ${error ? 'text-sm text-danger' : 'text-xs text-muted'}`}
+        >
+          {error ?? hint ?? ''}
+        </p>
+      ) : null}
     </div>
   )
 }

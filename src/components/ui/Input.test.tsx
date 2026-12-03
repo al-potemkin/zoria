@@ -42,4 +42,23 @@ describe('Input', () => {
       'Заполните это поле',
     )
   })
+
+  /**
+   * The one place the reservation is given back: a toolbar is a row of boxes that must sit on one
+   * line, and the empty line under a field that cannot be invalid is a 21 px gap in that row.
+   * Asserted as "there is no slot at all", because a hidden slot would be the same bug in a
+   * prettier costume.
+   */
+  it('gives the message line back when a field stands in a row of controls', () => {
+    const { container } = render(
+      <Input label="Код товара" name="productId" placeholder="UUID" reserveMessageLine={false} />,
+    )
+
+    expect(container.querySelectorAll('p')).toHaveLength(0)
+    // A message always wins over the opt-out: nothing may be said without a place to say it.
+    const { container: withError } = render(
+      <Input label="Код товара" name="productId" error="Не найдено" reserveMessageLine={false} />,
+    )
+    expect(withError.querySelector('p')).toHaveTextContent('Не найдено')
+  })
 })

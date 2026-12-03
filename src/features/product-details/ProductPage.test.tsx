@@ -343,6 +343,13 @@ describe('ProductPage', () => {
     // keeps its volumes and prices as information and offers no way into the cart.
     noAddButton()
     expect(screen.getByText(strings.common.notOnStorefront)).toBeTruthy()
+
+    // …and the sentence stands **beside** the article, in the row where the button would have
+    // been (owner request): it does not push the code down.
+    const skuLine = screen.getByText(/^p1-50$/).parentElement
+    expect(skuLine?.parentElement).toBe(
+      screen.getByText(strings.common.notOnStorefront).parentElement,
+    )
   })
 
   it('keeps a hidden product hidden from a manager of some other kind', async () => {
