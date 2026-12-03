@@ -40,6 +40,8 @@ export type ConflictOperation =
   | 'ship'
   | 'returnConfirm'
   | 'returnReject'
+  | 'productCreate'
+  | 'productActivate'
 
 /** Backend `errors[]` messages keyed by the field path the server sent (e.g. `delivery.city`). */
 export type FieldErrors = Record<string, string>
@@ -88,6 +90,8 @@ const messageByConflict: Record<ConflictOperation, string> = {
   ship: strings.errors.conflict.ship,
   returnConfirm: strings.errors.conflict.returnConfirm,
   returnReject: strings.errors.conflict.returnReject,
+  productCreate: strings.errors.conflict.productCreate,
+  productActivate: strings.errors.conflict.productActivate,
 }
 
 /** Never invents a status: 5xx shares one text, everything else gets the fallback. */

@@ -499,25 +499,27 @@ describe('AccountPage — profile read failure and sign out', () => {
   })
 
   /**
-   * F10 is worked one panel at a time (AGENTS.md §1), and the cabinet offers «Управление» for the
-   * panels this build actually has — the warehouse (F10b) and the orders panel (F10c). A manager is
-   * still a customer first: the profile and their own orders are on the same page either way.
+   * All three panels of F10 are built now (products, warehouse, orders), so the cabinet offers a
+   * manager exactly the ones their token names. A manager is still a customer first: the profile and
+   * their own orders stay on the same page either way (AGENTS.md §7).
    */
-  it('opens the panels this build has for a manager, and no other', async () => {
+  it('opens the panels a manager’s roles name, and no other', async () => {
     renderPage(authStub({ roles: ['ORDER_MANAGER', 'PRODUCT_MANAGER'] }))
     await ready()
 
     expect(screen.getByText(strings.admin.sectionTitle)).toBeTruthy()
     expect(screen.getByRole('link', { name: strings.admin.tabs.ORDER_MANAGER })).toBeTruthy()
-    // `PRODUCT_MANAGER` is a real role in the token and a panel that does not exist yet: the promise
-    // of a link to a route nobody built is worse than no link.
-    expect(screen.queryByRole('link', { name: strings.admin.tabs.PRODUCT_MANAGER })).toBeNull()
+    expect(screen.getByRole('link', { name: strings.admin.tabs.PRODUCT_MANAGER })).toBeTruthy()
+    // No warehouse card for a token that does not carry `INVENTORY_MANAGER`.
+    expect(screen.queryByRole('link', { name: strings.admin.tabs.INVENTORY_MANAGER })).toBeNull()
   })
 
-  it('stays the customer cabinet for a manager whose only panel is not built yet', async () => {
+  /** A single-role manager gets one card, and the customer cabinet underneath it as before. */
+  it('is still the customer cabinet for a product manager', async () => {
     renderPage(authStub({ roles: ['PRODUCT_MANAGER'] }))
     await ready()
 
-    expect(screen.queryByText(strings.admin.sectionTitle)).toBeNull()
+    expect(screen.getByRole('link', { name: strings.admin.tabs.PRODUCT_MANAGER })).toBeTruthy()
+    expect(screen.getByText(strings.account.title)).toBeTruthy()
   })
 })

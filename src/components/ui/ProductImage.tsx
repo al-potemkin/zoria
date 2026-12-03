@@ -10,6 +10,12 @@ type ProductImageProps = {
   alt: string
   ratio?: ImageRatio
   className?: string
+  /**
+   * Called when the browser could not load `src`. The one caller that needs it is the product form's
+   * preview, where a broken link must be **said in words** («a warning, not a block», requirements
+   * "Product form") and not only drawn as an empty frame. Optional, because nobody else needs to know.
+   */
+  onError?: () => void
 }
 
 const ratios: Record<ImageRatio, string> = {
@@ -26,9 +32,17 @@ const ratios: Record<ImageRatio, string> = {
  * is the reason the customer is looking, and a square that ate its neck or its base would be
  * a worse square. What does not fit is answered by the cream ground of the frame.
  */
-export function ProductImage({ src, alt, ratio = 'portrait', className = '' }: ProductImageProps) {
-  const [failed, setFailed] = useState(false)
-  const [loaded, setLoaded] = useState(false)
+export function ProductImage({ src, alt, ratio = 'portrait', className = '', onError }: ProductImageProps) {
+  /**
+   * A failure is remembered **for the address that failed**, not as a boolean. The difference shows up
+   * the moment `src` changes in place — the form's preview, where a person retypes the link — and the
+   * old answer would then haunt every address after it: one mistyped URL and the frame stays empty for
+   * good. A store of the failed URL says the truth and nothing else: this address did not load.
+   */
+  const [failedFor, setFailedFor] = useState<string | null>(null)
+  const [loadedFor, setLoadedFor] = useState<string | null>(null)
+  const failed = failedFor !== null && failedFor === src
+  const loaded = loadedFor === src
   const unavailable = !src || failed
 
   return (
@@ -50,8 +64,11 @@ export function ProductImage({ src, alt, ratio = 'portrait', className = '' }: P
           alt={alt}
           loading="lazy"
           decoding="async"
-          onLoad={() => setLoaded(true)}
-          onError={() => setFailed(true)}
+          onLoad={() => setLoadedFor(src ?? null)}
+          onError={() => {
+            setFailedFor(src ?? null)
+            onError?.()
+          }}
           className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-200 ${
             loaded ? 'opacity-100' : 'opacity-0'
           }`}

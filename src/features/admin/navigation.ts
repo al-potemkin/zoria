@@ -18,15 +18,15 @@ export type ManagePanel = {
   label: string
   /**
    * Whether this build has the panel at all. F10 is worked one sub-stage at a time and each
-   * needs its own go-ahead (AGENTS.md §1), so `products` is still ahead of us: a tile linking to
-   * a route that does not exist would be a broken promise, and a panel that was not asked for
-   * would be out of scope. One entry per sub-stage that was green-lit.
+   * needs its own go-ahead (AGENTS.md §1), so the entries below are one per sub-stage that was
+   * green-lit: a tile linking to a route that does not exist would be a broken promise, and a panel
+   * that was not asked for would be out of scope.
    */
   built: boolean
 }
 
-/** The panels this build has: F10b (warehouse) and F10c (orders). */
-const builtPanels: readonly ManagerRole[] = ['INVENTORY_MANAGER', 'ORDER_MANAGER']
+/** The panels this build has: F10a (products), F10b (warehouse) and F10c (orders). */
+const builtPanels: readonly ManagerRole[] = ['PRODUCT_MANAGER', 'INVENTORY_MANAGER', 'ORDER_MANAGER']
 
 /** `managerRoles` order, so the tabs cannot reshuffle when the token lists them differently. */
 export const managePanels: ManagePanel[] = managerRoles.map((role) => ({

@@ -41,6 +41,20 @@ export const tableFixedClass =
 export const ordersTableClass =
   'w-full min-w-[1208px] table-fixed border-collapse text-left text-sm'
 
+/**
+ * The products table (F10a): eight columns — a thumbnail, five fields, the variant count and two row
+ * actions — so it is the widest of the three panels and still the same arithmetic as `ordersTableClass`:
+ * 64 + 248 + 144 + 112 + 128 + 136 + 152 + 224 = **1 208 px**, which is what a 1 280 px laptop leaves
+ * after the page's own padding. A `<colgroup>` in the page asserts the sum (see `ProductsPage.test.tsx`),
+ * because a column changed on its own quietly reintroduces the sideways scroll these measures exist to
+ * avoid.
+ *
+ * `224` is not chosen for looks: «Карточка» and «Активировать» on one line is the longest pair the panel
+ * can render, and "actions are never stacked" is a rule of this project.
+ */
+export const productsTableClass =
+  'w-full min-w-[1208px] table-fixed border-collapse text-left text-sm'
+
 export const thClass =
   'border-b border-sand px-3 py-3 text-xs font-medium uppercase tracking-[0.12em] text-muted'
 export const tdClass = 'border-b border-sand px-3 py-3 align-middle'
@@ -80,3 +94,11 @@ export const noLastRowRuleClass = '[&>tbody>tr:last-child>*]:border-b-0'
  * see which row is waiting, and a second click must not become a second request.
  */
 export const rowBusyClass = 'opacity-60'
+
+/**
+ * A row that is not on the storefront (F10a: the requirements ask that hidden products be visually
+ * muted). The same measure as a busy row and a separate name on purpose — one says «this row is
+ * waiting for the gateway», the other «this row is off the shop window», and whichever of the two a
+ * designer wants to change should not change the other by accident.
+ */
+export const rowHiddenClass = 'opacity-60'

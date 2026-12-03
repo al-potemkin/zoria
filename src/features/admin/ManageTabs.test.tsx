@@ -8,9 +8,10 @@ import { strings } from '@/lib/strings'
 
 /**
  * The «Управление» block (requirements, "Roles and Navigation"): one entry per role, nothing at
- * all for a customer. The warehouse (F10b) and the orders panel (F10c) are built; the product panel
- * (F10a) is still ahead of us, so a role whose panel is not built is listed in `navigation.ts` but
- * not offered.
+ * all for a customer. All three panels are built now — products (F10a), the warehouse (F10b), the
+ * orders panel (F10c) — so the interesting question is no longer which roles are still waiting, but
+ * whether a manager is offered **only** the panels their own token names: a link to a panel the
+ * gateway will answer with `403` is a door that only looks open.
  */
 function authStub(roles: string[]): AuthValue {
   return {
@@ -35,6 +36,7 @@ function renderWith(roles: string[], element: ReactNode = <ManagerSection />) {
 
 const stockTab = () => screen.getByRole('link', { name: strings.admin.tabs.INVENTORY_MANAGER })
 const ordersTab = () => screen.getByRole('link', { name: strings.admin.tabs.ORDER_MANAGER })
+const productsTab = () => screen.getByRole('link', { name: strings.admin.tabs.PRODUCT_MANAGER })
 
 describe('ManagerSection', () => {
   it('does not exist for a customer — not even an empty heading', () => {
@@ -60,26 +62,41 @@ describe('ManagerSection', () => {
     expect(stockTab().className).toContain('text-ivory')
   })
 
-  it('offers only the panels this build has, whatever else the token carries', () => {
+  it('offers every panel the token names', () => {
     renderWith(['INVENTORY_MANAGER', 'PRODUCT_MANAGER', 'ORDER_MANAGER'])
 
     expect(stockTab()).toBeTruthy()
     expect(ordersTab()).toBeTruthy()
-    expect(screen.queryByRole('link', { name: strings.admin.tabs.PRODUCT_MANAGER })).toBeNull()
+    expect(productsTab()).toBeTruthy()
+  })
+
+  /**
+   * The one a manager actually has most of the time. AGENTS.md §7: hiding is not security — the route
+   * guard and the gateway are what stop a customer-manager from opening the warehouse — but a cabinet
+   * that offers a link it knows will be refused is a lie about the person's own access.
+   */
+  it('offers no panel the token did not name', () => {
+    renderWith(['PRODUCT_MANAGER'])
+
+    expect(productsTab()).toBeTruthy()
+    expect(screen.queryByRole('link', { name: strings.admin.tabs.INVENTORY_MANAGER })).toBeNull()
+    expect(screen.queryByRole('link', { name: strings.admin.tabs.ORDER_MANAGER })).toBeNull()
   })
 
   /** The path segment is the owner's, not a detail of this file: a bookmark must keep working. */
   it('points every built panel at the URL of the requirements', () => {
-    renderWith(['INVENTORY_MANAGER', 'ORDER_MANAGER'])
+    renderWith(['INVENTORY_MANAGER', 'PRODUCT_MANAGER', 'ORDER_MANAGER'])
 
     expect(stockTab().getAttribute('href')).toBe('/account/manage/stock')
+    expect(productsTab().getAttribute('href')).toBe('/account/manage/products')
     expect(ordersTab().getAttribute('href')).toBe('/account/manage/orders')
   })
 
-  it('stays silent for a role whose panel is not built yet', () => {
+  it('takes a product manager to their own panel and calls the block «Управление»', () => {
     renderWith(['PRODUCT_MANAGER'])
 
-    expect(screen.queryByText(strings.admin.sectionTitle)).toBeNull()
+    expect(screen.getByText(strings.admin.sectionTitle)).toBeTruthy()
+    expect(productsTab().getAttribute('href')).toBe('/account/manage/products')
   })
 })
 

@@ -5,6 +5,12 @@ import { ChevronDown } from 'lucide-react'
 type SelectProps = ComponentPropsWithoutRef<'select'> & {
   label: string
   hint?: string
+  /**
+   * A validation message, shown in place of the hint — the same shape `Input` has, so a field of one
+   * kind does not behave one way and a field of another kind another way. Turns the border red and
+   * says what is wrong where the eye already is.
+   */
+  error?: string
 }
 
 /**
@@ -24,10 +30,12 @@ type SelectProps = ComponentPropsWithoutRef<'select'> & {
  * toolbar next to a text field, and one row of tools reads as one thing only when the two boxes
  * have the same background.
  */
-export function Select({ label, hint, id, className = '', children, ...rest }: SelectProps) {
+export function Select({ label, hint, error, id, className = '', children, ...rest }: SelectProps) {
   const autoId = useId()
   const selectId = id ?? autoId
   const hintId = `${selectId}-hint`
+  const errorId = `${selectId}-error`
+  const describedBy = error ? errorId : hint ? hintId : undefined
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -38,8 +46,11 @@ export function Select({ label, hint, id, className = '', children, ...rest }: S
       <span className="relative block">
         <select
           id={selectId}
-          className={`sort-control min-h-11 w-full cursor-pointer border border-sand bg-cream px-3 pr-9 text-sm text-ink ${className}`}
-          aria-describedby={hint ? hintId : undefined}
+          className={`sort-control min-h-11 w-full cursor-pointer border bg-cream px-3 pr-9 text-sm text-ink ${
+            error ? 'border-danger' : 'border-sand'
+          } ${className}`}
+          aria-describedby={describedBy}
+          aria-invalid={error ? true : undefined}
           {...rest}
         >
           {children}
@@ -52,9 +63,12 @@ export function Select({ label, hint, id, className = '', children, ...rest }: S
         />
       </span>
 
-      {hint ? (
-        <p id={hintId} className="text-xs text-muted">
-          {hint}
+      {error || hint ? (
+        <p
+          id={error ? errorId : hintId}
+          className={`min-h-[1.3125rem] ${error ? 'text-sm text-danger' : 'text-xs text-muted'}`}
+        >
+          {error ?? hint ?? ''}
         </p>
       ) : null}
     </div>

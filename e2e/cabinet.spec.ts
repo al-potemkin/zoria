@@ -160,11 +160,28 @@ test.describe('cabinet and order page, signed in', () => {
     test.skip(blocked !== null, blocked ?? undefined)
 
     await expect(page.getByRole('heading', { name: 'Кабинет' })).toBeVisible()
-    // F10c is in (2026-12-03): an ORDER_MANAGER has a panel that exists, so the block is offered and
-    // points at the URL of the requirements. What is still not built (F10a) is still not offered.
+    // An ORDER_MANAGER has a panel, so the block is offered and points at the URL of the
+    // requirements. The other two panels exist in this build too, but this token names one role — and
+    // a link to a screen the gateway would answer with `403` is a door that only looks open.
     await expect(page.getByRole('heading', { name: 'Управление' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Заказы' })).toHaveAttribute('href', /\/account\/manage\/orders$/)
     await expect(page.getByRole('link', { name: 'Товары' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Склад' })).toHaveCount(0)
+  })
+
+  /** F10a (2026-12-03): the product panel is the third one, at the owner's own address. */
+  test('a product manager is taken to the products panel', async ({ page }) => {
+    await mockGateway(page)
+    const blocked = await signInAndGoto(page, '/account', ['PRODUCT_MANAGER'])
+    test.skip(blocked !== null, blocked ?? undefined)
+
+    await expect(page.getByRole('heading', { name: 'Управление' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Товары' })).toHaveAttribute(
+      'href',
+      /\/account\/manage\/products$/,
+    )
+    await expect(page.getByRole('link', { name: 'Заказы' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Склад' })).toHaveCount(0)
   })
 
   test('the stock panel is the one thing the cabinet offers an inventory manager', async ({ page }) => {
@@ -174,8 +191,8 @@ test.describe('cabinet and order page, signed in', () => {
 
     await expect(page.getByRole('heading', { name: 'Управление' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Склад' })).toHaveAttribute('href', /\/account\/manage\/stock$/)
-    // A role is offered its own panel only: the orders tab belongs to ORDER_MANAGER, the product one
-    // to a panel the owner has not started (F10a). Neither is offered as a broken or borrowed link.
+    // A role is offered its own panel only: the orders tab belongs to ORDER_MANAGER and the product
+    // one to PRODUCT_MANAGER. Neither is offered as a broken or borrowed link.
     await expect(page.getByRole('link', { name: 'Заказы' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Товары' })).toHaveCount(0)
   })
@@ -295,5 +312,23 @@ test.describe('protected pages while anonymous', () => {
 
     await expect(page.getByRole('heading', { name: 'Заказ' })).toHaveCount(0)
     expect(calls.filter(call => call.includes('/order'))).toEqual([])
+  })
+
+  /**
+   * The products panel of F10a, to a visitor with no token at all. AGENTS.md §3: the panel is the only
+   * place product writes live, so the one thing that may never depend on a redirect having worked is
+   * that an anonymous browser neither shows the panel nor asks the gateway for its list.
+   */
+  test('the products panel is not in the DOM, and its list is not read, for an anonymous visitor', async ({
+    page,
+  }) => {
+    const { calls } = await mockGateway(page)
+    await stubLoginPage(page)
+
+    await page.goto('/account/manage/products')
+
+    await expect(page.getByRole('button', { name: 'Добавить товар' })).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Товары' })).toHaveCount(0)
+    expect(calls.filter(call => call.includes('/api/products'))).toEqual([])
   })
 })

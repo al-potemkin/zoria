@@ -12,6 +12,7 @@ import { NotFoundPage } from '@/features/not-found/NotFoundPage'
 import { OrderPage } from '@/features/orders/OrderPage'
 import { StockPage } from '@/features/admin/stock/StockPage'
 import { OrdersPage } from '@/features/admin/orders/OrdersPage'
+import { ProductsPage } from '@/features/admin/products/ProductsPage'
 import { ProductPage } from '@/features/product-details/ProductPage'
 
 /**
@@ -37,8 +38,17 @@ export const router = createBrowserRouter([
       /*
        * The management panels (F10) hang under the cabinet, one URL per role, and are guarded
        * twice over: `RequireAuth` for the session, `RequireRole` for the screen it may open.
-       * `products` comes with F10a, on the owner's go-ahead, and gets its own route line then.
        */
+      {
+        path: 'account/manage/products',
+        element: (
+          <RequireAuth>
+            <RequireRole role="PRODUCT_MANAGER">
+              <ProductsPage />
+            </RequireRole>
+          </RequireAuth>
+        ),
+      },
       {
         path: 'account/manage/stock',
         element: (

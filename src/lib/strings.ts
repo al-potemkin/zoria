@@ -89,6 +89,14 @@ export const strings = {
       ship: 'Заказ нельзя отправить в текущем статусе',
       returnConfirm: 'Возврат нельзя подтвердить: статус заказа изменился',
       returnReject: 'Возврат нельзя отклонить: статус заказа изменился',
+      /**
+       * The two `409`s of the products panel (F10a), both in the words the contract itself uses:
+       * `POST /api/products` and `POST …/variants` describe their `409` as "duplicate or already
+       * used SKU and volume values", `POST …/activate` as "Product has no active variants". So the
+       * sentences `admin-panel-requirements.md` dictates are the spec's, not an invention.
+       */
+      productCreate: 'Вариант с таким SKU или объёмом уже есть',
+      productActivate: 'Нет активных вариантов: сначала активируйте вариант',
     },
   },
 
@@ -509,6 +517,143 @@ export const strings = {
        * card underneath already shows the status the backend reports now, and nothing was sent.
        */
       stale: 'Статус заказа уже изменился — действие не отправлено.',
+    },
+
+    /**
+     * F10a, the products panel — **this build**: the list, create, activate, hide. Editing the
+     * general fields, adding a variant and changing a price or a variant's flag are the other half
+     * of the document and are not in the code yet, so nothing here names them.
+     *
+     * The status **labels** of a product («Активен» / «Скрыт») are not order statuses and do not come
+     * from `features/orders/order-status.ts`: one flag, two words, on this screen only.
+     */
+    products: {
+      title: 'Товары',
+      add: 'Добавить товар',
+      /** The empty list is a call to action, not a dead end (requirements, "Products Panel"). */
+      empty: 'В каталоге ещё нет товаров.',
+      status: {
+        active: 'Активен',
+        hidden: 'Скрыт',
+        /** `active` is absent from a customer's row; a manager's row carries it. Never a guess. */
+        unknown: '—',
+      },
+      columns: {
+        /** Names the column for a screen reader; a thumbnail of a perfume needs no caption of its own. */
+        image: 'Фото',
+        name: 'Название',
+        brand: 'Бренд',
+        gender: 'Пол',
+        status: 'Статус',
+        variants: 'Варианты',
+        updated: 'Обновлён',
+        actions: 'Действия',
+      },
+      actions: {
+        /** No dialog for this one — the requirements say activation needs none, and it is reversible. */
+        activate: 'Активировать',
+        hide: 'Скрыть',
+        /** The read-only record behind a row: the variants, the description, the date. */
+        card: 'Карточка',
+      },
+      /** Soft delete, in the document's own words: nothing is destroyed, activation gives it back. */
+      questions: {
+        hide: 'Товар пропадёт с витрины. Вернуть можно активацией.',
+      },
+      notice: {
+        activated: 'Товар активирован',
+        hidden: 'Товар скрыт с витрины',
+        created: 'Товар создан',
+        /**
+         * Shown after `201` **only when the answer says `active: false`** (the document promises a
+         * new product is hidden; the contract never states what `active` is on creation, so the
+         * response decides and this sentence cannot contradict it).
+         */
+        createdHidden: 'Товар скрыт. Пополните остатки и активируйте',
+      },
+      /** The two numbers of the «Варианты» column. Both are rendered, never computed from each other. */
+      variants: {
+        activeOf: '{active} из {total} активных',
+        total: '{total} шт',
+        /** The same cell's second line: the volumes the list sent, in the order it sent them. */
+        volumes: '{volumes} мл',
+        volume: '{ml} мл',
+      },
+
+      /**
+       * The read-only card a row opens. It repeats nothing that already has a word here: its field
+       * names are the `form.*` labels (a field is the same field in a form and in a record), its
+       * variant headers are `form.variant.*`, an absent value is `table.notSpecified`.
+       */
+      card: {
+        /** Only when the product arrived without a name — otherwise the name *is* the title. */
+        fallbackTitle: 'Карточка товара',
+        /**
+         * Not `common.cancel`: the card is not a question, and a button saying «Отмена» under a record
+         * nobody was asked to decide about is the wrong word in the manager's way out.
+         */
+        close: 'Закрыть',
+      },
+
+      form: {
+        title: 'Новый товар',
+        name: 'Название',
+        brand: 'Бренд',
+        description: 'Описание',
+        /**
+         * The limit of a text field, said before anything is typed (requirements, "Product form":
+         * "hints show the limits"). Filled from `productLimits` by the form, so the sentence a manager
+         * reads and the rule the schema applies are one number.
+         */
+        limit: 'Не больше {max} символов',
+        gender: 'Пол',
+        scents: 'Тип аромата',
+        mainImage: 'Основное фото',
+        /** A link, not a file: the storefront renders the URL the API gives it (AGENTS.md §5). */
+        linkHint: 'Ссылка (URL)',
+        /** A broken preview warns; it never blocks the save (requirements, "Product form"). */
+        imageWarning: 'Фото не загрузилось. Сохранить можно, товар будет без картинки.',
+        gallery: 'Галерея',
+        galleryAdd: 'Добавить ссылку',
+        galleryItem: 'Ссылка {n}',
+        moveUp: 'Выше',
+        moveDown: 'Ниже',
+        remove: 'Убрать',
+        variants: 'Варианты',
+        variantsAdd: 'Добавить вариант',
+        /** Why the two fields are untouchable once saved — the contract says so, not the UI. */
+        variantsHint: 'Артикул и объём нельзя изменить после создания.',
+        priceHint: 'Цена применится только к новым заказам.',
+        variant: { sku: 'Артикул', volume: 'Объём, мл', price: 'Цена, ₴', active: 'Активен' },
+        /**
+         * Accessible names of the row controls. An icon button's accessible name is all a keyboard user
+         * hears when it is reached, so «Выше» alone is not enough — it has to say what moves.
+         */
+        aria: {
+          moveUp: 'Переместить ссылку выше',
+          moveDown: 'Переместить ссылку ниже',
+          removeImage: 'Убрать ссылку из галереи',
+          removeVariant: 'Убрать вариант',
+        },
+        submit: 'Сохранить товар',
+        cancel: 'Отменить',
+        /** `400 errors[]` we cannot match to a field land here rather than vanish. */
+        otherErrors: 'Проверьте заполнение формы',
+
+        errors: {
+          required: 'Заполните это поле',
+          tooLong: 'Не больше {max} символов',
+          scentsMin: 'Выберите хотя бы один тип аромата',
+          variantsMin: 'Добавьте хотя бы один вариант',
+          variantsMax: 'Не больше {max} вариантов',
+          skuPattern: 'Только латинские буквы, цифры и . _ -',
+          volumeWhole: 'Целое число больше 0',
+          priceMin: 'Не меньше 0,01',
+          duplicateSku: 'Такой артикул уже есть в этом товаре',
+          duplicateVolume: 'Такой объём уже есть в этом товаре',
+          duplicateLink: 'Такая ссылка уже есть в галерее',
+        },
+      },
     },
   },
 
