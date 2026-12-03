@@ -25,6 +25,7 @@ You may be a small local model with limited context. Keep context small and resu
 | `docs/progress.md` | Always, first. Current stage, open questions, decisions. |
 | `docs/roadmap.md` | Starting a stage. |
 | `docs/requirements/frontend-requirements.md` | Pages, UX, labels, design tokens, tests. |
+| `docs/requirements/admin-panel-requirements.md` | F10: the management panels (products, stock, orders/returns) — tables, dialogs, per-operation `409` texts, acceptance criteria. |
 | `docs/backend/api-contracts.md` | Any API integration (summary of the specs). |
 | `docs/backend/openapi/*.json` | Exact schemas — query with `npm run api:op -- <path>`. |
 | `docs/backend/authentication.md` | Auth, tokens, roles, protected routes, dev networking. |

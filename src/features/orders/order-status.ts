@@ -3,7 +3,7 @@ import { strings } from '@/lib/strings'
 /**
  * What an order status means on screen — the one module that says so (requirements §1).
  *
- * The seven values below are the `status` enum of `OrderResponse` in
+ * The eight values below are the `status` enum of `OrderResponse` in
  * `docs/backend/openapi/order-service.json`, listed here so TypeScript checks the label map
  * against them: a status added to the spec without a label stops compiling. A status this
  * frontend has never met is still **rendered** — a neutral «Статус: {raw}» — rather than
@@ -21,6 +21,7 @@ export const orderStatusValues = [
   'PAID',
   'SHIPPED',
   'RETURN_REQUESTED',
+  'RETURN_REJECTED',
   'RETURNED',
   'CANCELLED',
   'EXPIRED',
@@ -33,6 +34,7 @@ const labels: Record<OrderStatusValue, string> = {
   PAID: strings.order.status.PAID,
   SHIPPED: strings.order.status.SHIPPED,
   RETURN_REQUESTED: strings.order.status.RETURN_REQUESTED,
+  RETURN_REJECTED: strings.order.status.RETURN_REJECTED,
   RETURNED: strings.order.status.RETURNED,
   CANCELLED: strings.order.status.CANCELLED,
   EXPIRED: strings.order.status.EXPIRED,
@@ -44,7 +46,9 @@ export type OrderAction = 'cancel' | 'return'
 /**
  * Owner-confirmed hints: cancel only while the order still waits for payment; return once it
  * is paid or on its way. Nothing is offered for the rest, and nothing for an unknown status
- * either — the backend keeps the last word (`409` on both actions).
+ * either — the backend keeps the last word (`409` on both actions). `RETURN_REJECTED` is a
+ * terminal status the customer is told about but can act on no further (owner,
+ * `admin-panel-requirements.md`: “view only (terminal status)”).
  */
 const actionsByStatus: Partial<Record<OrderStatusValue, readonly OrderAction[]>> = {
   AWAITING_PAYMENT: ['cancel'],

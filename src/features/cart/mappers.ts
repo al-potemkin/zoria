@@ -7,16 +7,21 @@ import type { ProductDetailDto } from '@/features/product-details/api'
  *
  * The backend is authoritative for price and availability, therefore:
  * - a refreshed line displays and totals the **server** price, and says so when it moved;
- * - a product that disappeared (`404`), a variant that is missing or inactive, and
- *   `inStock=false` all mark the line **unavailable** — it stays in the cart, is excluded
- *   from the total and can only be removed by the user (never silently dropped);
+ * - a product that disappeared (`404`), a product taken off the storefront, a variant that is
+ *   missing or inactive, and `inStock=false` all mark the line **unavailable** — it stays in the
+ *   cart, is excluded from the total and can only be removed by the user (never silently dropped);
  * - a line whose refresh has not come back yet keeps its stored values and is counted as
  *   "not confirmed" so the total can be labelled an estimate.
  */
 
 export type RefreshState = 'pending' | 'ok' | 'unavailable'
 
-export type UnavailableReason = 'not-found' | 'variant-unavailable' | 'out-of-stock' | 'error'
+export type UnavailableReason =
+  | 'not-found'
+  | 'product-inactive'
+  | 'variant-unavailable'
+  | 'out-of-stock'
+  | 'error'
 
 /** What the refresh call produced for one product. */
 export type ProductRefreshResult =
@@ -84,6 +89,13 @@ export function toCartLineView(line: CartLine, result: ProductRefreshResult): Ca
 
   const product = result.product
   if (!product) return { ...base, refreshState: 'unavailable', unavailableReason: 'not-found' }
+
+  // A product taken off the storefront is not sold, whatever its variant says (owner decision,
+  // F10b). A line that was sitting in the cart when the perfume was hidden is marked and left
+  // for the user to remove — never dropped, never quietly ordered.
+  if (product.active === false) {
+    return { ...base, refreshState: 'unavailable', unavailableReason: 'product-inactive' }
+  }
 
   const variant = findVariant(product, line.sku)
   if (!variant) return { ...base, refreshState: 'unavailable', unavailableReason: 'variant-unavailable' }

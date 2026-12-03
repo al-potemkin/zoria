@@ -11,15 +11,15 @@ import type { OrderItemView } from '@/features/orders/mappers'
  */
 export function OrderItems({ items }: { items: OrderItemView[] }) {
   return (
-    <section aria-labelledby="order-items" className="mt-12">
-      <h2 id="order-items" className="text-xs uppercase tracking-[0.2em] text-muted">
+    <section aria-labelledby="order-items" className="mt-8">
+      <h2 id="order-items" className="text-base uppercase tracking-[0.2em] text-muted">
         {strings.order.items}
       </h2>
 
       {items.length === 0 ? (
-        <p className="mt-4 text-sm text-muted">{strings.common.notSpecified}</p>
+        <p className="mt-2 text-sm text-muted">{strings.common.notSpecified}</p>
       ) : (
-        <ul className="mt-4">
+        <ul className="mt-2">
           {items.map((item, index) => (
             // A line without a SKU still has to be keyed, and the response keeps its order.
             <li
@@ -39,6 +39,8 @@ export function OrderItems({ items }: { items: OrderItemView[] }) {
                       ? strings.common.notSpecified
                       : strings.order.volume.replace('{volume}', String(item.volumeMl))}
                   </span>
+                  {/* A decoration between two facts of the line, not a third fact. */}
+                  <span aria-hidden="true">·</span>
                   <span>
                     {strings.order.sku}:{' '}
                     <span className="text-ink">{item.sku || strings.common.notSpecified}</span>

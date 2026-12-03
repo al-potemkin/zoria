@@ -27,7 +27,7 @@ export type ApiProblem = {
 }
 
 /** A `409` means different things per operation, so its text is chosen by the caller. */
-export type ConflictOperation = 'stock' | 'cancel' | 'return'
+export type ConflictOperation = 'stock' | 'cancel' | 'return' | 'onHand'
 
 /** Backend `errors[]` messages keyed by the field path the server sent (e.g. `delivery.city`). */
 export type FieldErrors = Record<string, string>
@@ -72,6 +72,7 @@ const messageByConflict: Record<ConflictOperation, string> = {
   stock: strings.errors.conflict.stock,
   cancel: strings.errors.conflict.cancel,
   return: strings.errors.conflict.return,
+  onHand: strings.errors.conflict.onHand,
 }
 
 /** Never invents a status: 5xx shares one text, everything else gets the fallback. */

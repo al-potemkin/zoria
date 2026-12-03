@@ -1,1 +1,1617 @@
-{"openapi":"3.1.0","info":{"title":"Product Service API","version":"v1"},"servers":[{"url":"/","description":"API Gateway"}],"security":[{"keycloak":[]}],"tags":[{"name":"Variants  (internal)","description":"Product variant management and stock availability. Internal API: not routed by the gateway, requires the INTERNAL_SERVICE role (client credentials)."},{"name":"Products","description":"Perfume catalog. Read access is public; modifications are restricted to PRODUCT_MANAGER."}],"paths":{"/internal/variants/{sku}/stock":{"put":{"tags":["Variants  (internal)"],"summary":"Update variant stock status","description":"Updates the stock availability of a product variant.","operationId":"setStock","parameters":[{"name":"sku","in":"path","required":true,"$ref":"#/components/parameters/VariantSku","schema":{"type":"string"}}],"requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/StockStatusRequest"}}},"required":true},"responses":{"204":{"description":"Variant stock status successfully updated"},"404":{"description":"Product not found"},"401":{"description":"Authentication token is missing or invalid"},"403":{"description":"Insufficient permissions: required role is missing or a different role is needed"},"500":{"description":"Internal server error"},"400":{"description":"Request validation failed or a parameter has an invalid format (see errors[] for details)"},"default":{"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiProblem"}}}}}}},"/api/products/{productId}":{"get":{"tags":["Products"],"summary":"Get product details","description":"Authentication token is optional. Returns product details. Inactive products are only accessible to PRODUCT_MANAGER; other users receive 404.","operationId":"getProductById","parameters":[{"name":"productId","in":"path","required":true,"$ref":"#/components/parameters/ProductId","schema":{"type":"string"}}],"responses":{"200":{"description":"Product found","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ProductResponse"}}}},"404":{"description":"Product not found"},"400":{"description":"Request validation failed or a parameter has an invalid format (see errors[] for details)"},"default":{"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiProblem"}}}}},"security":[{},{"keycloak":[]}]},"put":{"tags":["Products"],"summary":"Update product details","description":"Updates product name, brand, description, gender, scent families, and images. Variants are managed through separate operations.","operationId":"update","parameters":[{"name":"productId","in":"path","required":true,"$ref":"#/components/parameters/ProductId","schema":{"type":"string"}}],"requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/UpdateProductRequest"}}},"required":true},"responses":{"200":{"description":"Product details successfully updated","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ProductResponse"}}}},"404":{"description":"Product not found"},"401":{"description":"Authentication token is missing or invalid"},"403":{"description":"Insufficient permissions: required role is missing or a different role is needed"},"500":{"description":"Internal server error"},"400":{"description":"Request validation failed or a parameter has an invalid format (see errors[] for details)"},"default":{"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiProblem"}}}}}},"delete":{"tags":["Products"],"summary":"Deactivate a product","description":"Removes the product from the storefront and catalog while preserving its data.","operationId":"deactivate","parameters":[{"name":"productId","in":"path","required":true,"$ref":"#/components/parameters/ProductId","schema":{"type":"string"}}],"responses":{"204":{"description":"Product successfully deactivated"},"404":{"description":"Product not found"},"401":{"description":"Authentication token is missing or invalid"},"403":{"description":"Insufficient permissions: required role is missing or a different role is needed"},"500":{"description":"Internal server error"},"400":{"description":"Request validation failed or a parameter has an invalid format (see errors[] for details)"},"default":{"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiProblem"}}}}}}},"/api/products":{"get":{"tags":["Products"],"summary":"Browse the product catalog","description":"Returns active products only. Filtering uses OR logic within each filter and AND logic between different filters. Prices, volumes, and price-based sorting are calculated only from variants matching the applied filters.","operationId":"getProductCatalog","parameters":[{"name":"brand","in":"query","description":"Brand names, multiple allowed (OR within the filter)","required":false,"schema":{"type":"array","description":"Brand names, multiple allowed (OR within the filter)","items":{"type":"string","description":"Brand names, multiple allowed (OR within the filter)"},"uniqueItems":true}},{"name":"gender","in":"query","description":"Target audience, multiple allowed","required":false,"schema":{"type":"array","description":"Target audience, multiple allowed","items":{"type":"string","description":"Target audience, multiple allowed","enum":["UNISEX","WOMEN","MEN"]},"uniqueItems":true}},{"name":"scent","in":"query","description":"Scent families; a product matches if it has at least one of them","required":false,"schema":{"type":"array","description":"Scent families; a product matches if it has at least one of them","items":{"type":"string","description":"Scent families; a product matches if it has at least one of them","enum":["AMBER","AROMATIC","GOURMAND","WOODY","GREEN","FLORAL","AQUATIC","SPICY","FRESH","SWEET","FRUITY","FOUGERE","CITRUS","CHYPRE"]},"uniqueItems":true}},{"name":"volume","in":"query","description":"Volumes in ml, multiple allowed","required":false,"schema":{"type":"array","description":"Volumes in ml, multiple allowed","items":{"type":"integer","format":"int32","description":"Volumes in ml, multiple allowed"},"uniqueItems":true}},{"name":"priceMin","in":"query","description":"Minimum variant price","required":false,"schema":{"type":"number","description":"Minimum variant price","minimum":0}},{"name":"priceMax","in":"query","description":"Maximum variant price","required":false,"schema":{"type":"number","description":"Maximum variant price","minimum":0}},{"name":"inStock","in":"query","description":"true: only products in stock","required":false,"schema":{"type":"boolean","description":"true: only products in stock"}},{"name":"page","in":"query","description":"Page number starting from 0 (default 0)","required":false,"schema":{"type":"integer","format":"int32","description":"Page number starting from 0 (default 0)","example":0,"minimum":0},"example":0},{"name":"size","in":"query","description":"Page size, 1 to 100 (default 20)","required":false,"schema":{"type":"integer","format":"int32","description":"Page size, 1 to 100 (default 20)","example":20,"maximum":100,"minimum":1},"example":20},{"name":"sort","in":"query","description":"Sort order (default NEWEST)","required":false,"schema":{"type":"string","description":"Sort order (default NEWEST)","enum":["NEWEST","PRICE_ASC","PRICE_DESC","NAME"]}}],"responses":{"200":{"description":"Product catalog successfully retrieved. Returns a paginated list of active products matching the specified filters and sorting criteria.","content":{"*/*":{"schema":{"$ref":"#/components/schemas/PageResponseCatalogItemResponse"}}}},"400":{"description":"Request validation failed or a parameter has an invalid format (see errors[] for details)"},"default":{"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiProblem"}}}}},"security":[]},"post":{"tags":["Products"],"summary":"Create a product","description":"The product is created as inactive. Product variants (1 to 10) must be provided during creation. New variants have inStock=false by default; availability is managed by inventory-service.","operationId":"create","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CreateProductRequest"}}},"required":true},"responses":{"201":{"description":"Product created. The resource URL is provided in the Location header.","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ProductResponse"}}}},"409":{"description":"Variants contain duplicate or already used SKU and volume values."},"401":{"description":"Authentication token is missing or invalid"},"403":{"description":"Insufficient permissions: required role is missing or a different role is needed"},"500":{"description":"Internal server error"},"400":{"description":"Request validation failed or a parameter has an invalid format (see errors[] for details)"},"default":{"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiProblem"}}}}}}},"/api/products/{productId}/variants":{"post":{"tags":["Products"],"summary":"Add a product variant","description":"Adds a new variant (volume) to the product. The SKU cannot be changed after creation.","operationId":"addVariantToProduct","parameters":[{"name":"productId","in":"path","required":true,"$ref":"#/components/parameters/ProductId","schema":{"type":"string"}}],"requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/VariantRequest"}}},"required":true},"responses":{"201":{"description":"Product variant successfully added. The resource URL is provided in the Location header.","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ProductResponse"}}}},"404":{"description":"Product not found"},"409":{"description":"Variants contain duplicate or already used SKU and volume values."},"401":{"description":"Authentication token is missing or invalid"},"403":{"description":"Insufficient permissions: required role is missing or a different role is needed"},"500":{"description":"Internal server error"},"400":{"description":"Request validation failed or a parameter has an invalid format (see errors[] for details)"},"default":{"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiProblem"}}}}}}},"/api/products/{productId}/activate":{"post":{"tags":["Products"],"summary":"Activate a product","description":"Makes the product visible in the catalog to all users. A product cannot be activated without at least one active variant.","operationId":"activate","parameters":[{"name":"productId","in":"path","required":true,"$ref":"#/components/parameters/ProductId","schema":{"type":"string"}}],"responses":{"200":{"description":"Product successfully activated","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ProductResponse"}}}},"404":{"description":"Product not found"},"409":{"description":"Product has no active variants and cannot be activated"},"401":{"description":"Authentication token is missing or invalid"},"403":{"description":"Insufficient permissions: required role is missing or a different role is needed"},"500":{"description":"Internal server error"},"400":{"description":"Request validation failed or a parameter has an invalid format (see errors[] for details)"},"default":{"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiProblem"}}}}}}},"/api/products/{productId}/variants/{sku}":{"patch":{"tags":["Products"],"summary":"Update a product variant","description":"Updates the price and/or status (active/inactive) of a product variant. If the last active variant is deactivated, the product is automatically deactivated.","operationId":"updateVariant","parameters":[{"name":"productId","in":"path","required":true,"$ref":"#/components/parameters/ProductId","schema":{"type":"string"}},{"name":"sku","in":"path","required":true,"$ref":"#/components/parameters/VariantSku","schema":{"type":"string"}}],"requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/UpdateVariantRequest"}}},"required":true},"responses":{"200":{"description":"Product variant successfully updated","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ProductResponse"}}}},"404":{"description":"Product or variant not found"},"401":{"description":"Authentication token is missing or invalid"},"403":{"description":"Insufficient permissions: required role is missing or a different role is needed"},"500":{"description":"Internal server error"},"400":{"description":"Request validation failed or a parameter has an invalid format (see errors[] for details)"},"default":{"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiProblem"}}}}}}},"/internal/variants":{"get":{"tags":["Variants  (internal)"],"summary":"Get variants by SKUs","description":"Returns information about product variants matching the provided SKUs.","operationId":"getVariantsBySkus","parameters":[{"name":"skus","in":"query","description":"Variant SKUs (1 to 100)","required":true,"schema":{"type":"array","items":{"type":"string","example":"DIOR-SAUV-100"},"maxItems":100,"minItems":0}}],"responses":{"200":{"description":"Variant information successfully retrieved","content":{"*/*":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/VariantInfoResponse"}}}}},"401":{"description":"Authentication token is missing or invalid"},"403":{"description":"Insufficient permissions: required role is missing or a different role is needed"},"500":{"description":"Internal server error"},"400":{"description":"Request validation failed or a parameter has an invalid format (see errors[] for details)"},"default":{"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiProblem"}}}}}}},"/api/products/filters":{"get":{"tags":["Products"],"summary":"Get catalog filters with counts","description":"Returns available values for the catalog filter panel, e.g. 'Dior (12)'. Each filter count is calculated without applying that filter itself.","operationId":"getFilters","parameters":[{"name":"brand","in":"query","description":"Brand names, multiple allowed (OR within the filter)","required":false,"schema":{"type":"array","description":"Brand names, multiple allowed (OR within the filter)","items":{"type":"string","description":"Brand names, multiple allowed (OR within the filter)"},"uniqueItems":true}},{"name":"gender","in":"query","description":"Target audience, multiple allowed","required":false,"schema":{"type":"array","description":"Target audience, multiple allowed","items":{"type":"string","description":"Target audience, multiple allowed","enum":["UNISEX","WOMEN","MEN"]},"uniqueItems":true}},{"name":"scent","in":"query","description":"Scent families; a product matches if it has at least one of them","required":false,"schema":{"type":"array","description":"Scent families; a product matches if it has at least one of them","items":{"type":"string","description":"Scent families; a product matches if it has at least one of them","enum":["AMBER","AROMATIC","GOURMAND","WOODY","GREEN","FLORAL","AQUATIC","SPICY","FRESH","SWEET","FRUITY","FOUGERE","CITRUS","CHYPRE"]},"uniqueItems":true}},{"name":"volume","in":"query","description":"Volumes in ml, multiple allowed","required":false,"schema":{"type":"array","description":"Volumes in ml, multiple allowed","items":{"type":"integer","format":"int32","description":"Volumes in ml, multiple allowed"},"uniqueItems":true}},{"name":"priceMin","in":"query","description":"Minimum variant price","required":false,"schema":{"type":"number","description":"Minimum variant price","minimum":0}},{"name":"priceMax","in":"query","description":"Maximum variant price","required":false,"schema":{"type":"number","description":"Maximum variant price","minimum":0}},{"name":"inStock","in":"query","description":"true: only products in stock","required":false,"schema":{"type":"boolean","description":"true: only products in stock"}},{"name":"page","in":"query","description":"Page number starting from 0 (default 0)","required":false,"schema":{"type":"integer","format":"int32","description":"Page number starting from 0 (default 0)","example":0,"minimum":0},"example":0},{"name":"size","in":"query","description":"Page size, 1 to 100 (default 20)","required":false,"schema":{"type":"integer","format":"int32","description":"Page size, 1 to 100 (default 20)","example":20,"maximum":100,"minimum":1},"example":20},{"name":"sort","in":"query","description":"Sort order (default NEWEST)","required":false,"schema":{"type":"string","description":"Sort order (default NEWEST)","enum":["NEWEST","PRICE_ASC","PRICE_DESC","NAME"]}}],"responses":{"200":{"description":"Catalog filter options with product counts successfully retrieved.","content":{"*/*":{"schema":{"$ref":"#/components/schemas/CatalogFacetsResponse"}}}},"400":{"description":"Request validation failed or a parameter has an invalid format (see errors[] for details)"},"default":{"description":"Error response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ApiProblem"}}}}},"security":[]}}},"components":{"schemas":{"ApiProblem":{"type":"object","description":"Unified error format (RFC 9457)","properties":{"title":{"type":"string","example":"Not Found"},"status":{"type":"integer","format":"int32","example":404},"detail":{"type":"string","example":"Resource not found"},"instance":{"type":"string","example":"/api/resource/123"},"code":{"type":"string"},"timestamp":{"type":"string","format":"date-time"},"traceId":{"type":"string"},"source":{"type":"string","example":"product-service"},"errors":{"type":"array","items":{"type":"object","properties":{"field":{"type":"string"},"message":{"type":"string"}}}}}},"StockStatusRequest":{"type":"object","properties":{"inStock":{"type":"boolean","description":"Whether the product is currently in stock"}},"required":["inStock"]},"UpdateProductRequest":{"type":"object","properties":{"name":{"type":"string","description":"Fragrance name","example":"Sauvage","maxLength":200,"minLength":0},"brand":{"type":"string","description":"Brand","example":"Dior","maxLength":100,"minLength":0},"description":{"type":"string","description":"Product description","maxLength":4000,"minLength":0},"gender":{"type":"string","description":"Target audience","enum":["UNISEX","WOMEN","MEN"]},"scentFamilies":{"type":"array","description":"Fragrance families (at least one required)","items":{"type":"string","enum":["AMBER","AROMATIC","GOURMAND","WOODY","GREEN","FLORAL","AQUATIC","SPICY","FRESH","SWEET","FRUITY","FOUGERE","CITRUS","CHYPRE"]},"minItems":1,"uniqueItems":true},"mainImage":{"type":"string","description":"Main catalog image URL","example":"https://cdn.example.com/sauvage.jpg","maxLength":500,"minLength":0},"gallery":{"type":"array","description":"Product gallery images (up to 20)","items":{"type":"string","maxLength":500,"minLength":0},"maxItems":20,"minItems":0}},"required":["brand","gender","mainImage","name","scentFamilies"]},"ProductResponse":{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"brand":{"type":"string"},"description":{"type":"string"},"gender":{"type":"string","enum":["UNISEX","WOMEN","MEN"]},"scentFamilies":{"type":"array","items":{"type":"string","enum":["AMBER","AROMATIC","GOURMAND","WOODY","GREEN","FLORAL","AQUATIC","SPICY","FRESH","SWEET","FRUITY","FOUGERE","CITRUS","CHYPRE"]},"uniqueItems":true},"mainImage":{"type":"string"},"gallery":{"type":"array","items":{"type":"string"}},"variants":{"type":"array","items":{"$ref":"#/components/schemas/VariantResponse"}},"active":{"type":"boolean"},"createdAt":{"type":"string","format":"date-time"},"updatedAt":{"type":"string","format":"date-time"}}},"VariantResponse":{"type":"object","properties":{"sku":{"type":"string"},"volumeMl":{"type":"integer","format":"int32"},"price":{"type":"number"},"active":{"type":"boolean"},"inStock":{"type":"boolean"}}},"CreateProductRequest":{"type":"object","properties":{"name":{"type":"string","description":"Fragrance name","example":"Sauvage","maxLength":200,"minLength":0},"brand":{"type":"string","description":"Brand","example":"Dior","maxLength":100,"minLength":0},"description":{"type":"string","description":"Product description","maxLength":4000,"minLength":0},"gender":{"type":"string","description":"Target audience","enum":["UNISEX","WOMEN","MEN"]},"scentFamilies":{"type":"array","description":"Fragrance families (at least one required)","items":{"type":"string","enum":["AMBER","AROMATIC","GOURMAND","WOODY","GREEN","FLORAL","AQUATIC","SPICY","FRESH","SWEET","FRUITY","FOUGERE","CITRUS","CHYPRE"]},"minItems":1,"uniqueItems":true},"mainImage":{"type":"string","description":"Main catalog image URL","example":"https://cdn.example.com/sauvage.jpg","maxLength":500,"minLength":0},"gallery":{"type":"array","description":"Product gallery images (up to 20)","items":{"type":"string","maxLength":500,"minLength":0},"maxItems":20,"minItems":0},"variants":{"type":"array","description":"Product variants by volume","items":{"$ref":"#/components/schemas/VariantRequest"},"maxItems":10,"minItems":0}},"required":["brand","gender","mainImage","name","scentFamilies","variants"]},"VariantRequest":{"type":"object","properties":{"sku":{"type":"string","description":"Variant SKU. Cannot be changed after creation.","example":"DIOR-SAUV-100","maxLength":64,"minLength":0,"pattern":"[A-Za-z0-9._-]+"},"volumeMl":{"type":"integer","format":"int32","description":"Volume in milliliters (ml)","example":100,"exclusiveMinimum":0},"price":{"type":"number","description":"Price","example":3450.0,"minimum":0.01},"active":{"type":"boolean","description":"Whether the variant should be visible in the storefront."}},"required":["price","sku"]},"UpdateVariantRequest":{"type":"object","properties":{"price":{"type":"number","description":"New price. If omitted, the price remains unchanged.","example":3290.0,"minimum":0.01},"active":{"type":"boolean","description":"Whether the variant should be visible in the storefront. If omitted, the current value remains unchanged."}}},"VariantInfoResponse":{"type":"object","properties":{"sku":{"type":"string"},"productId":{"type":"string"},"name":{"type":"string"},"volumeMl":{"type":"integer","format":"int32"},"price":{"type":"number"},"active":{"type":"boolean"},"inStock":{"type":"boolean"}}},"CatalogItemResponse":{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"brand":{"type":"string"},"gender":{"type":"string","enum":["UNISEX","WOMEN","MEN"]},"mainImage":{"type":"string"},"minPrice":{"type":"number"},"volumes":{"type":"array","items":{"type":"integer","format":"int32"}},"inStock":{"type":"boolean"}}},"PageResponseCatalogItemResponse":{"type":"object","properties":{"content":{"type":"array","items":{"$ref":"#/components/schemas/CatalogItemResponse"}},"page":{"type":"integer","format":"int32"},"size":{"type":"integer","format":"int32"},"totalElements":{"type":"integer","format":"int64"},"totalPages":{"type":"integer","format":"int32"}}},"CatalogFacetsResponse":{"type":"object","properties":{"brands":{"type":"array","items":{"$ref":"#/components/schemas/FacetValueString"}},"genders":{"type":"array","items":{"$ref":"#/components/schemas/FacetValueGender"}},"scents":{"type":"array","items":{"$ref":"#/components/schemas/FacetValueScentFamily"}},"volumes":{"type":"array","items":{"$ref":"#/components/schemas/FacetValueInteger"}},"price":{"$ref":"#/components/schemas/PriceRange"},"inStockCount":{"type":"integer","format":"int64"}}},"FacetValueGender":{"type":"object","properties":{"value":{"type":"string","enum":["UNISEX","WOMEN","MEN"]},"count":{"type":"integer","format":"int64"}}},"FacetValueInteger":{"type":"object","properties":{"value":{"type":"integer","format":"int32"},"count":{"type":"integer","format":"int64"}}},"FacetValueScentFamily":{"type":"object","properties":{"value":{"type":"string","enum":["AMBER","AROMATIC","GOURMAND","WOODY","GREEN","FLORAL","AQUATIC","SPICY","FRESH","SWEET","FRUITY","FOUGERE","CITRUS","CHYPRE"]},"count":{"type":"integer","format":"int64"}}},"FacetValueString":{"type":"object","properties":{"value":{"type":"string"},"count":{"type":"integer","format":"int64"}}},"PriceRange":{"type":"object","properties":{"min":{"type":"number"},"max":{"type":"number"}}}},"parameters":{"ProductId":{"name":"productId","in":"path","description":"Product ID","required":true,"schema":{"type":"string"},"example":"6745a1f2c3d4e5f607182930"},"VariantSku":{"name":"sku","in":"path","description":"Variant SKU","required":true,"schema":{"type":"string"},"example":"DIOR-SAUV-100"}},"securitySchemes":{"keycloak":{"type":"oauth2","flows":{"authorizationCode":{"authorizationUrl":"http://localhost:8180/realms/ecommerce/protocol/openid-connect/auth","tokenUrl":"http://localhost:8180/realms/ecommerce/protocol/openid-connect/token"}}}}}}
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Product Service API",
+    "version": "v1"
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "API Gateway"
+    }
+  ],
+  "security": [
+    {
+      "keycloak": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Variants  (internal)",
+      "description": "Product variant management and stock availability. Internal API: not routed by the gateway, requires the INTERNAL_SERVICE role (client credentials)."
+    },
+    {
+      "name": "Products",
+      "description": "Perfume catalog. Read access is public; modifications are restricted to PRODUCT_MANAGER."
+    }
+  ],
+  "paths": {
+    "/internal/variants/{sku}/stock": {
+      "put": {
+        "tags": [
+          "Variants  (internal)"
+        ],
+        "summary": "Update variant stock status",
+        "description": "Updates the stock availability of a product variant.",
+        "operationId": "setStock",
+        "parameters": [
+          {
+            "name": "sku",
+            "in": "path",
+            "required": true,
+            "$ref": "#/components/parameters/VariantSku",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Variant stock status successfully updated"
+          },
+          "404": {
+            "description": "Product not found"
+          },
+          "401": {
+            "description": "Authentication token is missing or invalid"
+          },
+          "403": {
+            "description": "Insufficient permissions: required role is missing or a different role is needed"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "400": {
+            "description": "Request validation failed or a parameter has an invalid format (see errors[] for details)"
+          },
+          "default": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/{productId}": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "Get product details",
+        "description": "Authentication token is optional. Returns product details. Inactive products are only accessible to PRODUCT_MANAGER; other users receive 404.",
+        "operationId": "getProductById",
+        "parameters": [
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "$ref": "#/components/parameters/ProductId",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Product found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Product not found"
+          },
+          "400": {
+            "description": "Request validation failed or a parameter has an invalid format (see errors[] for details)"
+          },
+          "default": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "keycloak": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "Update product details",
+        "description": "Updates product name, brand, description, gender, scent families, and images. Variants are managed through separate operations.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "$ref": "#/components/parameters/ProductId",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProductRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Product details successfully updated",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Product not found"
+          },
+          "401": {
+            "description": "Authentication token is missing or invalid"
+          },
+          "403": {
+            "description": "Insufficient permissions: required role is missing or a different role is needed"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "400": {
+            "description": "Request validation failed or a parameter has an invalid format (see errors[] for details)"
+          },
+          "default": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "Deactivate a product",
+        "description": "Removes the product from the storefront and catalog while preserving its data.",
+        "operationId": "deactivate",
+        "parameters": [
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "$ref": "#/components/parameters/ProductId",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Product successfully deactivated"
+          },
+          "404": {
+            "description": "Product not found"
+          },
+          "401": {
+            "description": "Authentication token is missing or invalid"
+          },
+          "403": {
+            "description": "Insufficient permissions: required role is missing or a different role is needed"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "400": {
+            "description": "Request validation failed or a parameter has an invalid format (see errors[] for details)"
+          },
+          "default": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "Browse the product catalog",
+        "description": "Returns active products only. Filtering uses OR logic within each filter and AND logic between different filters. Prices, volumes, and price-based sorting are calculated only from variants matching the applied filters.",
+        "operationId": "getProductCatalog",
+        "parameters": [
+          {
+            "name": "brand",
+            "in": "query",
+            "description": "Brand names, multiple allowed (OR within the filter)",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "description": "Brand names, multiple allowed (OR within the filter)",
+              "items": {
+                "type": "string",
+                "description": "Brand names, multiple allowed (OR within the filter)"
+              },
+              "uniqueItems": true
+            }
+          },
+          {
+            "name": "gender",
+            "in": "query",
+            "description": "Target audience, multiple allowed",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "description": "Target audience, multiple allowed",
+              "items": {
+                "type": "string",
+                "description": "Target audience, multiple allowed",
+                "enum": [
+                  "UNISEX",
+                  "WOMEN",
+                  "MEN"
+                ]
+              },
+              "uniqueItems": true
+            }
+          },
+          {
+            "name": "scent",
+            "in": "query",
+            "description": "Scent families; a product matches if it has at least one of them",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "description": "Scent families; a product matches if it has at least one of them",
+              "items": {
+                "type": "string",
+                "description": "Scent families; a product matches if it has at least one of them",
+                "enum": [
+                  "AMBER",
+                  "AROMATIC",
+                  "GOURMAND",
+                  "WOODY",
+                  "GREEN",
+                  "FLORAL",
+                  "AQUATIC",
+                  "SPICY",
+                  "FRESH",
+                  "SWEET",
+                  "FRUITY",
+                  "FOUGERE",
+                  "CITRUS",
+                  "CHYPRE"
+                ]
+              },
+              "uniqueItems": true
+            }
+          },
+          {
+            "name": "volume",
+            "in": "query",
+            "description": "Volumes in ml, multiple allowed",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "description": "Volumes in ml, multiple allowed",
+              "items": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Volumes in ml, multiple allowed"
+              },
+              "uniqueItems": true
+            }
+          },
+          {
+            "name": "priceMin",
+            "in": "query",
+            "description": "Minimum variant price",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "description": "Minimum variant price",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "priceMax",
+            "in": "query",
+            "description": "Maximum variant price",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "description": "Maximum variant price",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "inStock",
+            "in": "query",
+            "description": "true: only products in stock",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "true: only products in stock"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number starting from 0 (default 0)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "description": "Page number starting from 0 (default 0)",
+              "example": 0,
+              "minimum": 0
+            },
+            "example": 0
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "Page size, 1 to 100 (default 20)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "description": "Page size, 1 to 100 (default 20)",
+              "example": 20,
+              "maximum": 100,
+              "minimum": 1
+            },
+            "example": 20
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Sort order (default NEWEST)",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Sort order (default NEWEST)",
+              "enum": [
+                "NEWEST",
+                "PRICE_ASC",
+                "PRICE_DESC",
+                "NAME"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Product catalog successfully retrieved. Returns a paginated list of active products matching the specified filters and sorting criteria.",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseCatalogItemResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request validation failed or a parameter has an invalid format (see errors[] for details)"
+          },
+          "default": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      },
+      "post": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "Create a product",
+        "description": "The product is created as inactive. Product variants (1 to 10) must be provided during creation. New variants have inStock=false by default; availability is managed by inventory-service.",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProductRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Product created. The resource URL is provided in the Location header.",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Variants contain duplicate or already used SKU and volume values."
+          },
+          "401": {
+            "description": "Authentication token is missing or invalid"
+          },
+          "403": {
+            "description": "Insufficient permissions: required role is missing or a different role is needed"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "400": {
+            "description": "Request validation failed or a parameter has an invalid format (see errors[] for details)"
+          },
+          "default": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/{productId}/variants": {
+      "post": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "Add a product variant",
+        "description": "Adds a new variant (volume) to the product. The SKU cannot be changed after creation.",
+        "operationId": "addVariantToProduct",
+        "parameters": [
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "$ref": "#/components/parameters/ProductId",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VariantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Product variant successfully added. The resource URL is provided in the Location header.",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Product not found"
+          },
+          "409": {
+            "description": "Variants contain duplicate or already used SKU and volume values."
+          },
+          "401": {
+            "description": "Authentication token is missing or invalid"
+          },
+          "403": {
+            "description": "Insufficient permissions: required role is missing or a different role is needed"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "400": {
+            "description": "Request validation failed or a parameter has an invalid format (see errors[] for details)"
+          },
+          "default": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/{productId}/activate": {
+      "post": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "Activate a product",
+        "description": "Makes the product visible in the catalog to all users. A product cannot be activated without at least one active variant.",
+        "operationId": "activate",
+        "parameters": [
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "$ref": "#/components/parameters/ProductId",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Product successfully activated",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Product not found"
+          },
+          "409": {
+            "description": "Product has no active variants and cannot be activated"
+          },
+          "401": {
+            "description": "Authentication token is missing or invalid"
+          },
+          "403": {
+            "description": "Insufficient permissions: required role is missing or a different role is needed"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "400": {
+            "description": "Request validation failed or a parameter has an invalid format (see errors[] for details)"
+          },
+          "default": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/{productId}/variants/{sku}": {
+      "patch": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "Update a product variant",
+        "description": "Updates the price and/or status (active/inactive) of a product variant. If the last active variant is deactivated, the product is automatically deactivated.",
+        "operationId": "updateProductVariant",
+        "parameters": [
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "$ref": "#/components/parameters/ProductId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sku",
+            "in": "path",
+            "required": true,
+            "$ref": "#/components/parameters/VariantSku",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVariantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Product variant successfully updated",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Product or variant not found"
+          },
+          "401": {
+            "description": "Authentication token is missing or invalid"
+          },
+          "403": {
+            "description": "Insufficient permissions: required role is missing or a different role is needed"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "400": {
+            "description": "Request validation failed or a parameter has an invalid format (see errors[] for details)"
+          },
+          "default": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/variants": {
+      "get": {
+        "tags": [
+          "Variants  (internal)"
+        ],
+        "summary": "Get variants by SKUs",
+        "description": "Returns information about product variants matching the provided SKUs.",
+        "operationId": "getVariantsBySkus",
+        "parameters": [
+          {
+            "name": "skus",
+            "in": "query",
+            "description": "Variant SKUs (1 to 100)",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "example": "DIOR-SAUV-100"
+              },
+              "maxItems": 100,
+              "minItems": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Variant information successfully retrieved",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VariantInfoResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication token is missing or invalid"
+          },
+          "403": {
+            "description": "Insufficient permissions: required role is missing or a different role is needed"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "400": {
+            "description": "Request validation failed or a parameter has an invalid format (see errors[] for details)"
+          },
+          "default": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/filters": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "Get catalog filters with counts",
+        "description": "Returns available values for the catalog filter panel, e.g. 'Dior (12)'. Each filter count is calculated without applying that filter itself.",
+        "operationId": "getCatalogFilters",
+        "parameters": [
+          {
+            "name": "brand",
+            "in": "query",
+            "description": "Brand names, multiple allowed (OR within the filter)",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "description": "Brand names, multiple allowed (OR within the filter)",
+              "items": {
+                "type": "string",
+                "description": "Brand names, multiple allowed (OR within the filter)"
+              },
+              "uniqueItems": true
+            }
+          },
+          {
+            "name": "gender",
+            "in": "query",
+            "description": "Target audience, multiple allowed",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "description": "Target audience, multiple allowed",
+              "items": {
+                "type": "string",
+                "description": "Target audience, multiple allowed",
+                "enum": [
+                  "UNISEX",
+                  "WOMEN",
+                  "MEN"
+                ]
+              },
+              "uniqueItems": true
+            }
+          },
+          {
+            "name": "scent",
+            "in": "query",
+            "description": "Scent families; a product matches if it has at least one of them",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "description": "Scent families; a product matches if it has at least one of them",
+              "items": {
+                "type": "string",
+                "description": "Scent families; a product matches if it has at least one of them",
+                "enum": [
+                  "AMBER",
+                  "AROMATIC",
+                  "GOURMAND",
+                  "WOODY",
+                  "GREEN",
+                  "FLORAL",
+                  "AQUATIC",
+                  "SPICY",
+                  "FRESH",
+                  "SWEET",
+                  "FRUITY",
+                  "FOUGERE",
+                  "CITRUS",
+                  "CHYPRE"
+                ]
+              },
+              "uniqueItems": true
+            }
+          },
+          {
+            "name": "volume",
+            "in": "query",
+            "description": "Volumes in ml, multiple allowed",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "description": "Volumes in ml, multiple allowed",
+              "items": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Volumes in ml, multiple allowed"
+              },
+              "uniqueItems": true
+            }
+          },
+          {
+            "name": "priceMin",
+            "in": "query",
+            "description": "Minimum variant price",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "description": "Minimum variant price",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "priceMax",
+            "in": "query",
+            "description": "Maximum variant price",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "description": "Maximum variant price",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "inStock",
+            "in": "query",
+            "description": "true: only products in stock",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "true: only products in stock"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number starting from 0 (default 0)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "description": "Page number starting from 0 (default 0)",
+              "example": 0,
+              "minimum": 0
+            },
+            "example": 0
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "Page size, 1 to 100 (default 20)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "description": "Page size, 1 to 100 (default 20)",
+              "example": 20,
+              "maximum": 100,
+              "minimum": 1
+            },
+            "example": 20
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Sort order (default NEWEST)",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Sort order (default NEWEST)",
+              "enum": [
+                "NEWEST",
+                "PRICE_ASC",
+                "PRICE_DESC",
+                "NAME"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Catalog filter options with product counts successfully retrieved.",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogFacetsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request validation failed or a parameter has an invalid format (see errors[] for details)"
+          },
+          "default": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApiProblem": {
+        "type": "object",
+        "description": "Unified error format (RFC 9457)",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "Not Found"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "example": 404
+          },
+          "detail": {
+            "type": "string",
+            "example": "Resource not found"
+          },
+          "instance": {
+            "type": "string",
+            "example": "/api/resource/123"
+          },
+          "code": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "example": "product-service"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "StockStatusRequest": {
+        "type": "object",
+        "properties": {
+          "inStock": {
+            "type": "boolean",
+            "description": "Whether the product is currently in stock"
+          }
+        },
+        "required": [
+          "inStock"
+        ]
+      },
+      "UpdateProductRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Fragrance name",
+            "example": "Sauvage",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "brand": {
+            "type": "string",
+            "description": "Brand",
+            "example": "Dior",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "description": {
+            "type": "string",
+            "description": "Product description",
+            "maxLength": 4000,
+            "minLength": 0
+          },
+          "gender": {
+            "type": "string",
+            "description": "Target audience",
+            "enum": [
+              "UNISEX",
+              "WOMEN",
+              "MEN"
+            ]
+          },
+          "scentFamilies": {
+            "type": "array",
+            "description": "Fragrance families (at least one required)",
+            "items": {
+              "type": "string",
+              "enum": [
+                "AMBER",
+                "AROMATIC",
+                "GOURMAND",
+                "WOODY",
+                "GREEN",
+                "FLORAL",
+                "AQUATIC",
+                "SPICY",
+                "FRESH",
+                "SWEET",
+                "FRUITY",
+                "FOUGERE",
+                "CITRUS",
+                "CHYPRE"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "mainImage": {
+            "type": "string",
+            "description": "Main catalog image URL",
+            "example": "https://cdn.example.com/sauvage.jpg",
+            "maxLength": 500,
+            "minLength": 0
+          },
+          "gallery": {
+            "type": "array",
+            "description": "Product gallery images (up to 20)",
+            "items": {
+              "type": "string",
+              "maxLength": 500,
+              "minLength": 0
+            },
+            "maxItems": 20,
+            "minItems": 0
+          }
+        },
+        "required": [
+          "brand",
+          "gender",
+          "mainImage",
+          "name",
+          "scentFamilies"
+        ]
+      },
+      "ProductResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "UNISEX",
+              "WOMEN",
+              "MEN"
+            ]
+          },
+          "scentFamilies": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "AMBER",
+                "AROMATIC",
+                "GOURMAND",
+                "WOODY",
+                "GREEN",
+                "FLORAL",
+                "AQUATIC",
+                "SPICY",
+                "FRESH",
+                "SWEET",
+                "FRUITY",
+                "FOUGERE",
+                "CITRUS",
+                "CHYPRE"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "mainImage": {
+            "type": "string"
+          },
+          "gallery": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VariantResponse"
+            }
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "VariantResponse": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "volumeMl": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "price": {
+            "type": "number"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "inStock": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CreateProductRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Fragrance name",
+            "example": "Sauvage",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "brand": {
+            "type": "string",
+            "description": "Brand",
+            "example": "Dior",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "description": {
+            "type": "string",
+            "description": "Product description",
+            "maxLength": 4000,
+            "minLength": 0
+          },
+          "gender": {
+            "type": "string",
+            "description": "Target audience",
+            "enum": [
+              "UNISEX",
+              "WOMEN",
+              "MEN"
+            ]
+          },
+          "scentFamilies": {
+            "type": "array",
+            "description": "Fragrance families (at least one required)",
+            "items": {
+              "type": "string",
+              "enum": [
+                "AMBER",
+                "AROMATIC",
+                "GOURMAND",
+                "WOODY",
+                "GREEN",
+                "FLORAL",
+                "AQUATIC",
+                "SPICY",
+                "FRESH",
+                "SWEET",
+                "FRUITY",
+                "FOUGERE",
+                "CITRUS",
+                "CHYPRE"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "mainImage": {
+            "type": "string",
+            "description": "Main catalog image URL",
+            "example": "https://cdn.example.com/sauvage.jpg",
+            "maxLength": 500,
+            "minLength": 0
+          },
+          "gallery": {
+            "type": "array",
+            "description": "Product gallery images (up to 20)",
+            "items": {
+              "type": "string",
+              "maxLength": 500,
+              "minLength": 0
+            },
+            "maxItems": 20,
+            "minItems": 0
+          },
+          "variants": {
+            "type": "array",
+            "description": "Product variants by volume",
+            "items": {
+              "$ref": "#/components/schemas/VariantRequest"
+            },
+            "maxItems": 10,
+            "minItems": 0
+          }
+        },
+        "required": [
+          "brand",
+          "gender",
+          "mainImage",
+          "name",
+          "scentFamilies",
+          "variants"
+        ]
+      },
+      "VariantRequest": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string",
+            "description": "Variant SKU. Cannot be changed after creation.",
+            "example": "DIOR-SAUV-100",
+            "maxLength": 64,
+            "minLength": 0,
+            "pattern": "[A-Za-z0-9._-]+"
+          },
+          "volumeMl": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Volume in milliliters (ml)",
+            "example": 100,
+            "exclusiveMinimum": 0
+          },
+          "price": {
+            "type": "number",
+            "description": "Price",
+            "example": 3450.0,
+            "minimum": 0.01
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Whether the variant should be visible in the storefront."
+          }
+        },
+        "required": [
+          "price",
+          "sku"
+        ]
+      },
+      "UpdateVariantRequest": {
+        "type": "object",
+        "properties": {
+          "price": {
+            "type": "number",
+            "description": "New price. If omitted, the price remains unchanged.",
+            "example": 3290.0,
+            "minimum": 0.01
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Whether the variant should be visible in the storefront. If omitted, the current value remains unchanged."
+          }
+        }
+      },
+      "VariantInfoResponse": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "productId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "volumeMl": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "price": {
+            "type": "number"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "inStock": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CatalogItemResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": "string"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "UNISEX",
+              "WOMEN",
+              "MEN"
+            ]
+          },
+          "mainImage": {
+            "type": "string"
+          },
+          "minPrice": {
+            "type": "number"
+          },
+          "volumes": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "inStock": {
+            "type": "boolean"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PageResponseCatalogItemResponse": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogItemResponse"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CatalogFacetsResponse": {
+        "type": "object",
+        "properties": {
+          "brands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacetValueString"
+            }
+          },
+          "genders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacetValueGender"
+            }
+          },
+          "scents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacetValueScentFamily"
+            }
+          },
+          "volumes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacetValueInteger"
+            }
+          },
+          "price": {
+            "$ref": "#/components/schemas/PriceRange"
+          },
+          "inStockCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "FacetValueGender": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "enum": [
+              "UNISEX",
+              "WOMEN",
+              "MEN"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "FacetValueInteger": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "FacetValueScentFamily": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "enum": [
+              "AMBER",
+              "AROMATIC",
+              "GOURMAND",
+              "WOODY",
+              "GREEN",
+              "FLORAL",
+              "AQUATIC",
+              "SPICY",
+              "FRESH",
+              "SWEET",
+              "FRUITY",
+              "FOUGERE",
+              "CITRUS",
+              "CHYPRE"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "FacetValueString": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PriceRange": {
+        "type": "object",
+        "properties": {
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "parameters": {
+      "ProductId": {
+        "name": "productId",
+        "in": "path",
+        "description": "Product ID",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "example": "6745a1f2c3d4e5f607182930"
+      },
+      "VariantSku": {
+        "name": "sku",
+        "in": "path",
+        "description": "Variant SKU",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "example": "DIOR-SAUV-100"
+      }
+    },
+    "securitySchemes": {
+      "keycloak": {
+        "type": "oauth2",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "http://localhost:8180/realms/-ecommerce/protocol/openid-connect/auth",
+            "tokenUrl": "http://localhost:8180/realms/-ecommerce/protocol/openid-connect/token"
+          }
+        }
+      }
+    }
+  }
+}

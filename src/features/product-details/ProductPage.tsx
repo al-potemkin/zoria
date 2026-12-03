@@ -8,6 +8,8 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { buttonClass } from '@/components/ui/button-styles'
 import { genderLabel, scentLabel } from '@/lib/labels'
 import { strings } from '@/lib/strings'
+import { useAuth } from '@/lib/auth/context'
+import { hasRole } from '@/lib/auth/roles'
 import { toAppError } from '@/lib/errors'
 import { useProductDetail } from '@/features/product-details/queries'
 import { resolveVariant, canAdd, toProductView } from '@/features/product-details/mappers'
@@ -19,9 +21,14 @@ import { AddToCartButton } from '@/features/product-details/AddToCartButton'
  * Product page (F4). One perfume, its photographs, and its volumes — price, SKU and
  * availability belong to the selected variant, never to the product (AGENTS.md §7), and
  * all three are shown exactly as the backend sent them.
+ *
+ * A hidden product stays a «Товар не найден» page for everyone **except** a PRODUCT_MANAGER,
+ * the only viewer the gateway ever sends one to (owner, Q25: “if a manager clicks a hidden
+ * tile, he will see the product card”).
  */
 export function ProductPage() {
   const { id } = useParams()
+  const { roles } = useAuth()
   const [searchParams] = useSearchParams()
   const productQuery = useProductDetail(id)
 
@@ -46,7 +53,9 @@ export function ProductPage() {
     )
   }
 
-  const product = toProductView(productQuery.data)
+  const product = toProductView(productQuery.data, {
+    showInactive: hasRole(roles, 'PRODUCT_MANAGER'),
+  })
   if (!product) return <ProductNotFound />
 
   const volumeParam = searchParams.get('volume')
@@ -163,8 +172,15 @@ export function ProductPage() {
               />
             )}
 
+            {/* A hidden product is information, never a purchase (owner, 2026-12-02): the
+                manager who can see it reads its volumes and prices, but there is no button —
+                `toCartLine` refuses on the same fact, so a line cannot be built anywhere. */}
             {variant ? (
-              <AddToCartButton product={product} variant={variant} className="mt-4" />
+              product.active ? (
+                <AddToCartButton product={product} variant={variant} className="mt-4" />
+              ) : (
+                <p className="mt-4 text-sm text-muted">{strings.common.notOnStorefront}</p>
+              )
             ) : null}
 
             {/* The code is the receipt of the decision, so it is written after the press rather

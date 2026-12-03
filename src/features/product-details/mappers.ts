@@ -27,6 +27,12 @@ export type ProductView = {
   images: string[]
   /** Only variants the shop sells (`active: true`). Out-of-stock ones stay, flagged. */
   variants: ProductVariantView[]
+  /**
+   * Whether the product is on the storefront. `false` reaches a view only for a
+   * PRODUCT_MANAGER (the gateway 404s a hidden product for everyone else), and a hidden
+   * product is **not buyable** from the storefront (owner, 2026-12-02).
+   */
+  active: boolean
 }
 
 /** `mainImage` first, then the gallery — each URL once, because the gallery may repeat it. */
@@ -64,11 +70,23 @@ export function toVariants(product: ProductDetailDto): ProductVariantView[] {
 
 /**
  * `null` when the page must show its not-found state: no id to work with, or a product the
- * shop has deactivated. The contract answers `404` for that case; if such a body arrives
- * anyway, the user gets the same page state instead of a dead-end.
+ * shop has deactivated. The contract answers `404` for that case (the re-exported
+ * `product-service.json` says so in words: “Inactive products are only accessible to
+ * PRODUCT_MANAGER; other users receive 404”); if such a body arrives anyway, the user gets
+ * the same page state instead of a dead-end.
+ *
+ * `showInactive: true` is the one case the owner named out of that (2026-12-02, Q25): a
+ * PRODUCT_MANAGER who clicked a hidden tile in the catalogue — the gateway sent that tile to
+ * them, and `GET /api/products/{id}` sends them the product, so they see the card rather than
+ * “товар не найден”. The flag is the caller's reading of the viewer's role; the mapper never
+ * looks at a token.
  */
-export function toProductView(product: ProductDetailDto | undefined): ProductView | null {
-  if (!product?.id || product.active === false) return null
+export function toProductView(
+  product: ProductDetailDto | undefined,
+  { showInactive = false }: { showInactive?: boolean } = {},
+): ProductView | null {
+  if (!product?.id) return null
+  if (product.active === false && !showInactive) return null
 
   return {
     id: product.id,
@@ -79,6 +97,8 @@ export function toProductView(product: ProductDetailDto | undefined): ProductVie
     scents: product.scentFamilies ?? [],
     images: toImages(product),
     variants: toVariants(product),
+    // The flag is optional in the contract; only an explicit `false` says "hidden".
+    active: product.active !== false,
   }
 }
 
@@ -127,11 +147,15 @@ export function canAdd(variant: ProductVariantView | null): variant is ProductVa
  * can actually be ordered. The product page and the catalogue's quick-add build it here, so
  * the two can never disagree about what a line holds. Nothing priced is sent anywhere — the
  * backend prices the order.
+ *
+ * A hidden product never becomes a line (owner, 2026-12-02): “unbuyable from the storefront”.
+ * Its volumes and prices stay on the page as information; there is simply nothing to add.
  */
 export function toCartLine(
   product: ProductView,
   variant: ProductVariantView | null,
 ): NewCartLine | null {
+  if (!product.active) return null
   if (!variant || !variant.inStock || variant.price === null) return null
 
   return {

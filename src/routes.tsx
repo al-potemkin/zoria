@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { AuthProvider } from '@/lib/auth/AuthProvider'
 import { RequireAuth } from '@/lib/auth/RequireAuth'
+import { RequireRole } from '@/features/admin/RequireRole'
 import { AccountPage } from '@/features/account/AccountPage'
 import { CartPage } from '@/features/cart/CartPage'
 import { CataloguePage } from '@/features/catalogue/CataloguePage'
@@ -9,6 +10,7 @@ import { CheckoutPage } from '@/features/checkout/CheckoutPage'
 import { HomePage } from '@/features/home/HomePage'
 import { NotFoundPage } from '@/features/not-found/NotFoundPage'
 import { OrderPage } from '@/features/orders/OrderPage'
+import { StockPage } from '@/features/admin/stock/StockPage'
 import { ProductPage } from '@/features/product-details/ProductPage'
 
 /**
@@ -31,6 +33,22 @@ export const router = createBrowserRouter([
       { path: 'checkout', element: <RequireAuth><CheckoutPage /></RequireAuth> },
       { path: 'orders/:id', element: <RequireAuth><OrderPage /></RequireAuth> },
       { path: 'account', element: <RequireAuth><AccountPage /></RequireAuth> },
+      /*
+       * The management panels (F10) hang under the cabinet, one URL per role, and are guarded
+       * twice over: `RequireAuth` for the session, `RequireRole` for the screen it may open.
+       * Only `/stock` exists today — `products` and `orders` come with F10a and F10c, each on the
+       * owner's go-ahead, and each gets its own route line here.
+       */
+      {
+        path: 'account/manage/stock',
+        element: (
+          <RequireAuth>
+            <RequireRole role="INVENTORY_MANAGER">
+              <StockPage />
+            </RequireRole>
+          </RequireAuth>
+        ),
+      },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

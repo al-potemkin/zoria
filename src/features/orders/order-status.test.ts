@@ -28,6 +28,7 @@ const expectedLabels: Record<string, string> = {
   PAID: 'Оплачен',
   SHIPPED: 'Отправлен',
   RETURN_REQUESTED: 'Возврат запрошен',
+  RETURN_REJECTED: 'Возврат отклонён',
   RETURNED: 'Возвращён',
   CANCELLED: 'Отменён',
   EXPIRED: 'Срок оплаты истёк',

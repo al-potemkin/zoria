@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Price } from '@/components/ui/Price'
@@ -44,9 +45,18 @@ export function OrderStatusCard({
   const createdOn = formatDate(order.createdAt)
   const expiresOn = formatDateTime(order.expiresAt)
 
+  /** Only an unpaid order with a deadline deserves that explanation. */
+  const deadline =
+    isAwaitingPayment(order.status) && expiresOn
+      ? strings.order.expiresHint.replace('{date}', expiresOn)
+      : ''
+
   return (
-    <section aria-labelledby="order-status" className="mt-8 border-t-2 border-ink pt-8">
-      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
+    <section aria-labelledby="order-status" className="mt-5">
+      {/* `items-start`, not `items-end`: the two blocks hold values of different sizes (a
+          serif status and the total), and aligning their bottoms is what pushed their labels
+          apart. The labels are the parts that read as a pair (owner request). */}
+      <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-5">
         <div className="min-w-0">
           <p className="text-xs uppercase tracking-[0.2em] text-muted">
             {strings.order.statusLabel}
@@ -67,21 +77,18 @@ export function OrderStatusCard({
         <span className="text-ink">{createdOn || notSpecified}</span>
       </p>
 
-      {/* Only an unpaid order has a deadline, and only a deadline deserves an explanation. */}
-      {isAwaitingPayment(order.status) && expiresOn ? (
-        <p className="mt-2 max-w-prose text-sm text-muted">
-          {strings.order.expiresHint.replace('{date}', expiresOn)}
-        </p>
-      ) : null}
+      {/* The line is held while the order can still be unpaid; once it is not, the sentence is
+          gone for good and so is the space it was reserved in (owner request on the spacing). */}
+      {isAwaitingPayment(order.status) ? <HintLine>{deadline}</HintLine> : null}
 
-      <dl className="mt-5 flex flex-wrap gap-x-10 gap-y-3 text-sm">
+      <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-3 text-sm">
         <div className="min-w-0">
           <dt className="text-xs uppercase tracking-[0.2em] text-muted">{strings.order.idLabel}</dt>
           <dd className="mt-1 break-all text-ink">{order.id || notSpecified}</dd>
         </div>
       </dl>
 
-      <div className="mt-7 flex flex-wrap items-center gap-3">
+      <div className="mt-3 flex flex-wrap items-center gap-3">
         {devPay ? (
           <Button variant="primary" onClick={devPay.start} disabled={devPay.pending}>
             {strings.order.devPay}
@@ -109,11 +116,40 @@ export function OrderStatusCard({
         </span>
       </div>
 
-      {devPay?.sent ? (
-        <p role="status" className="mt-4 max-w-prose text-sm text-muted">
-          {strings.order.devPayHint}
-        </p>
+      {/* The reserved line of the payment stub: it holds its place only while the stub itself is
+          offered, so a paid order does not carry a gap for a message it cannot be told. */}
+      {import.meta.env.DEV && devPay ? (
+        <HintLine role="status">{devPay.sent ? strings.order.devPayHint : ''}</HintLine>
       ) : null}
     </section>
+  )
+}
+
+/**
+ * A message line whose space exists while the message can still arrive.
+ *
+ * Both sentences below the status arrive or leave during the life of the page — the deadline
+ * disappears when an order stops awaiting payment, the payment stub answers a few seconds after
+ * the click — and a line that grows pushes the order number, the buttons and everything under it
+ * down (owner request). So the height of the line is reserved whether or not there is a message,
+ * the same mechanism as `Input`'s message line: `1.3125rem` is one `text-sm` line (0.875rem ×
+ * 1.5) as Chromium lays it out, `2.625rem` is two, because both sentences wrap below `sm`
+ * (measured: 404 px and 504 px of text against a 335 px column at 375 px).
+ *
+ * The caller stops rendering the line once the sentence can no longer come back — an order that
+ * is already paid will never be told about a payment deadline again — because holding the space
+ * of a message that has left for good is the gap the owner asked to close.
+ *
+ * The text itself stays conditional: a reserved line must not put a sentence the customer has not
+ * been told into the document, and a live region has to change its content to be announced.
+ */
+function HintLine({ role, children }: { role?: 'status'; children?: ReactNode }) {
+  return (
+    <p
+      role={role}
+      className="mt-2 max-w-prose min-h-[2.625rem] text-sm text-muted sm:min-h-[1.3125rem]"
+    >
+      {children}
+    </p>
   )
 }

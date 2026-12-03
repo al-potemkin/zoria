@@ -48,6 +48,8 @@ export const strings = {
     loading: 'Загрузка',
     notSpecified: 'Не указано',
     supportCode: 'Код обращения',
+    /** The only state of a hidden product a customer could ever meet, if one ever did. */
+    notOnStorefront: 'Товар снят с продажи',
   },
 
   states: {
@@ -72,11 +74,12 @@ export const strings = {
       409: 'Действие сейчас невозможно. Попробуйте ещё раз.',
       500: 'Сервер временно недоступен. Попробуйте ещё раз.',
     },
-    /** The owner's wording for the two order actions and the stock shortage. */
+    /** The owner's wording for the two order actions, the stock shortage and the stocktaking. */
     conflict: {
       stock: 'Некоторых товаров недостаточно на складе',
       cancel: 'Отменить заказ уже нельзя.',
       return: 'Запросить возврат сейчас нельзя.',
+      onHand: 'Нельзя задать остаток меньше зарезервированного',
     },
   },
 
@@ -210,6 +213,7 @@ export const strings = {
     /** Why a line is marked; the line always stays until the user removes it. */
     reasons: {
       'not-found': 'Товар больше не продаётся',
+      'product-inactive': 'Товар снят с продажи',
       'variant-unavailable': 'Этот объём больше недоступен',
       'out-of-stock': 'Нет в наличии',
       error: 'Не удалось проверить наличие',
@@ -243,6 +247,7 @@ export const strings = {
       PAID: 'Оплачен',
       SHIPPED: 'Отправлен',
       RETURN_REQUESTED: 'Возврат запрошен',
+      RETURN_REJECTED: 'Возврат отклонён',
       RETURNED: 'Возвращён',
       CANCELLED: 'Отменён',
       EXPIRED: 'Срок оплаты истёк',
@@ -326,6 +331,96 @@ export const strings = {
     page: 'Страница {current} из {total}',
     prevPage: 'Назад',
     nextPage: 'Вперёд',
+  },
+
+  /**
+   * Этап F10 (`docs/requirements/admin-panel-requirements.md`). Words the three panels share
+   * come first; the panel-specific ones sit under `stock` today and under `products` /
+   * `orders` when those sub-stages arrive. Statuses and enum labels are NOT here — the panels
+   * reuse the same `order.status` labels and the same formatters the storefront uses.
+   */
+  admin: {
+    sectionTitle: 'Управление',
+    /** Says what the block is without promising rights the frontend does not have (AGENTS.md §3). */
+    sectionHint: 'Разделы зависят от роли сотрудника. Права проверяет сервер.',
+    tabs: {
+      label: 'Разделы управления',
+      /** Keys are the realm role names, like `order.status` keys are backend status values. */
+      PRODUCT_MANAGER: 'Товары',
+      INVENTORY_MANAGER: 'Склад',
+      ORDER_MANAGER: 'Заказы',
+    },
+    noAccess: {
+      title: 'Нет доступа',
+      /** The requirements ask for this sentence here: a role added in Keycloak needs a new sign-in. */
+      hint: 'Этот раздел доступен другой роли. Если роль изменили в Keycloak, выйдите и войдите снова.',
+      toAccount: 'В личный кабинет',
+    },
+    /** The panel 404 says «refresh», not only «not found» (requirements, "Errors"). */
+    errors: {
+      notFound: 'Объект больше не найден. Обновите список.',
+    },
+    refresh: 'Обновить',
+    table: {
+      pagination: 'Постраничная навигация',
+      page: 'Страница {current} из {total}',
+      prevPage: 'Назад',
+      nextPage: 'Вперёд',
+      size: 'Строк на странице',
+      empty: 'Ничего не найдено',
+      notSpecified: '—',
+    },
+    stock: {
+      title: 'Склад',
+      /** Says up front why a number here and the flag in the catalogue can disagree (Kafka). */
+      hint: 'Количества на складе. Флаг «в наличии» в каталоге приходит с задержкой.',
+      filter: {
+        productId: 'Код товара',
+        productIdHint: 'UUID товара из каталога',
+        apply: 'Показать',
+        clear: 'Сбросить фильтр',
+      },
+      columns: {
+        sku: 'Артикул',
+        product: 'Товар',
+        onHand: 'На складе',
+        reserved: 'Забронировано',
+        available: 'Доступно',
+        updated: 'Обновлено',
+        actions: 'Действия',
+      },
+      /** `available === 0` is said in words: a status is never carried by colour alone. */
+      outOfStock: 'Нет в наличии',
+      actions: { receive: 'Пополнить', setOnHand: 'Задать остаток' },
+      position: { onHand: 'На складе', reserved: 'Забронировано' },
+      /** The messages of the one range check (`stock/validators.ts`); {min} / {max} are filled there. */
+      range: {
+        empty: 'Укажите количество',
+        notWhole: 'Целое количество, без дробей и знаков',
+        below: 'Не меньше {min}',
+        above: 'Не больше {max}',
+      },
+      receive: {
+        title: 'Пополнение остатка',
+        hint: 'Сколько единиц приехало. Количество прибавится к текущему.',
+        field: 'Количество',
+        limit: 'Целое от 1 до 1 000 000',
+        confirm: 'Принять',
+      },
+      setOnHand: {
+        title: 'Сверка остатка',
+        hint: 'Заменит текущее количество — так считают результат инвентаризации.',
+        field: 'Новый остаток',
+        limit: 'Целое от 0 до 10 000 000',
+        confirm: 'Сохранить',
+        /** Reductions are confirmed inside the same dialog (requirements, "Stock Panel"). */
+        reduceHint: 'Остаток уменьшится: было {from}, станет {to}.',
+        reduceConfirm: 'Подтвердить уменьшение',
+      },
+      notice: { saved: 'Остаток обновлён' },
+      /** Empty list and `404` both point at the same delay (requirements, "Stock Panel"). */
+      emptyHint: 'Строка нового товара появляется на складе с задержкой — обновите список через несколько секунд.',
+    },
   },
 
   /** Этап F7. Отправка — «Оформить заказ»; оплаты на checkout нет (domain rule). */

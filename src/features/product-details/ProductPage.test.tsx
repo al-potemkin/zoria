@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProductDetailDto } from '@/features/product-details/api'
 import { ProductPage } from '@/features/product-details/ProductPage'
+import { AuthContext, type AuthValue } from '@/lib/auth/context'
 import { useProductDetail } from '@/features/product-details/queries'
 import { useCartStore } from '@/features/cart/cart-store'
 import { AppError } from '@/lib/errors'
@@ -52,13 +53,29 @@ function mockQuery(state: {
   } as ReturnType<typeof useProductDetail>)
 }
 
-function renderPage(route = '/products/p-1') {
+/** The page asks the viewer one thing now (Q25): does this token carry PRODUCT_MANAGER. */
+function authStub(roles: string[]): AuthValue {
+  return {
+    status: 'ready',
+    configured: true,
+    user: roles.length > 0 ? { id: 'sub-1', roles } : null,
+    roles,
+    failed: false,
+    signIn: vi.fn(),
+    signUp: vi.fn(),
+    signOut: vi.fn(),
+  }
+}
+
+function renderPage(route = '/products/p-1', roles: string[] = []) {
   return render(
-    <MemoryRouter initialEntries={[route]}>
-      <Routes>
-        <Route path="/products/:id" element={<ProductPage />} />
-      </Routes>
-    </MemoryRouter>,
+    <AuthContext.Provider value={authStub(roles)}>
+      <MemoryRouter initialEntries={[route]}>
+        <Routes>
+          <Route path="/products/:id" element={<ProductPage />} />
+        </Routes>
+      </MemoryRouter>
+    </AuthContext.Provider>,
   )
 }
 
@@ -308,6 +325,31 @@ describe('ProductPage', () => {
   it('treats a deactivated product like a missing one', async () => {
     mockQuery({ data: product({ active: false }) })
     renderPage()
+
+    expect(await screen.findByRole('heading', { name: strings.product.notFoundTitle })).toBeTruthy()
+  })
+
+  it('opens a hidden product for the product manager the gateway sent it to', async () => {
+    // Q25 (owner, 2026-12-02): the re-exported spec says `GET /api/products/{id}` gives an
+    // inactive product to a PRODUCT_MANAGER and 404s it for everyone else, so the manager who
+    // clicked the hidden tile in the catalogue gets the card, not «Товар не найден».
+    mockQuery({ data: product({ active: false }) })
+    renderPage('/products/p-1', ['PRODUCT_MANAGER'])
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ночной ирис' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: strings.product.notFoundTitle })).toBeNull()
+
+    // …but a hidden product is not buyable from the storefront (owner, 2026-12-02): the page
+    // keeps its volumes and prices as information and offers no way into the cart.
+    noAddButton()
+    expect(screen.getByText(strings.common.notOnStorefront)).toBeTruthy()
+  })
+
+  it('keeps a hidden product hidden from a manager of some other kind', async () => {
+    // The one role is the whole rule: a warehouse or an order manager is not told a product
+    // exists that the shop has stopped selling.
+    mockQuery({ data: product({ active: false }) })
+    renderPage('/products/p-1', ['INVENTORY_MANAGER', 'ORDER_MANAGER'])
 
     expect(await screen.findByRole('heading', { name: strings.product.notFoundTitle })).toBeTruthy()
   })

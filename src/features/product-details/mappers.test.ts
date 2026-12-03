@@ -108,6 +108,16 @@ describe('toProductView', () => {
   it('has no view for a deactivated product: the same page state as a 404', () => {
     expect(toProductView(product({ active: false }))).toBeNull()
   })
+
+  it('has a view for a deactivated product when the caller says the viewer may see it', () => {
+    // Q25: the page passes this flag for a PRODUCT_MANAGER, the only viewer the gateway
+    // answers with a hidden product at all.
+    expect(toProductView(product({ active: false }), { showInactive: true })).toMatchObject({
+      id: 'p-1',
+      name: 'Ночной ирис',
+      active: false,
+    })
+  })
 })
 
 describe('variant resolution', () => {

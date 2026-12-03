@@ -1,5 +1,6 @@
 import { Page } from '@/components/layout/Page'
 import { ErrorState } from '@/components/ui/ErrorState'
+import { ManagerSection } from '@/features/admin/ManageTabs'
 import { AddressCard } from '@/features/account/AddressCard'
 import { OrderHistory } from '@/features/account/OrderHistory'
 import { ProfileCard } from '@/features/account/ProfileCard'
@@ -8,9 +9,10 @@ import { toAppError } from '@/lib/errors'
 import { strings } from '@/lib/strings'
 
 /**
- * The cabinet: profile, address, order history. One page for customers and managers
- * alike — the role-dependent «Управление» section is phase F10 and must not be built before the
- * owner says so (AGENTS.md §7), so this page has no role logic at all.
+ * The cabinet: profile, address, order history and — for an employee with a manager role — the
+ * «Управление» block (F10). The block decides for itself whether it exists: a customer carries no
+ * role in the token and sees this page exactly as before (AGENTS.md §7). The panels themselves are
+ * separate routes; the block only names them.
  *
  * The profile read decides whether the two cards can be shown; the order history is a different
  * service and a different failure, so it keeps its own loading and error states.
@@ -42,6 +44,8 @@ export function AccountPage() {
       )}
 
       <OrderHistory />
+
+      <ManagerSection />
     </Page>
   )
 }

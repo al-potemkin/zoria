@@ -95,6 +95,15 @@ const button = (name: string) => screen.getByRole('button', { name })
 /** With the dialog open, the page button and the dialog button share a name: only one is asked. */
 const dialogButton = (name: string) => within(screen.getByRole('dialog')).getByRole('button', { name })
 
+/**
+ * The status card's reserved message lines (`HintLine` in `OrderStatusCard`): the space of a
+ * sentence is in the document while that sentence can still arrive. Order: the deadline first
+ * (held only while the order is unpaid), the payment stub second (held only while the dev stub
+ * is offered).
+ */
+const messageLines = (container: HTMLElement) =>
+  Array.from(container.querySelectorAll('p[class*="min-h-"]'))
+
 beforeEach(() => {
   vi.clearAllMocks()
   api.fetchOrder.mockResolvedValue(order())
@@ -169,6 +178,26 @@ describe('OrderPage', () => {
     expect(screen.queryByText(/Заказ будет отменён/)).toBeNull()
   })
 
+  it('holds the space of the deadline line only while the order can still be unpaid', async () => {
+    const unpaid = renderPage()
+    await shown(strings.order.status.AWAITING_PAYMENT)
+    expect(messageLines(unpaid.container)[0]).toHaveTextContent(
+      strings.order.expiresHint.replace('{date}', formatDateTime(expiresAt)),
+    )
+    unpaid.unmount()
+
+    vi.clearAllMocks()
+    api.fetchOrder.mockResolvedValue(order({ status: 'PAID' }))
+    const paid = renderPage()
+    await shown(strings.order.status.PAID)
+
+    // A paid order will never be told about a payment deadline again, so the line it sat on is
+    // gone with it: the order number and the buttons come up close under the date instead of
+    // across an empty reserved line (owner request on the spacing of the order page).
+    expect(screen.queryByText(/Заказ будет отменён/)).toBeNull()
+    expect(messageLines(paid.container)).toHaveLength(0)
+  })
+
   it('says so plainly when the order does not exist', async () => {
     api.fetchOrder.mockRejectedValue(normalizeError(404, { traceId: 'trace-404' }, {}))
     renderPage()
@@ -223,6 +252,21 @@ describe('OrderPage', () => {
     // `202 Accepted` has no body: the page must come back for the answer.
     await waitFor(() => expect(api.fetchOrder).toHaveBeenCalledTimes(2))
     expect(screen.getByRole('status')).toHaveTextContent(strings.order.devPayHint)
+  })
+
+  it('holds the place of the payment message before it is sent', async () => {
+    // A dev-only promise: the stub and its line exist in a dev build only (requirements §1).
+    api.simulatePayment.mockResolvedValue(undefined)
+    const unpaid = renderPage()
+    await shown(strings.order.status.AWAITING_PAYMENT)
+
+    // The live region is already there, empty: the sentence fills a space the page holds, it
+    // does not create one under the buttons.
+    const slot = messageLines(unpaid.container)[1]
+    expect(slot).toBeEmptyDOMElement()
+
+    fireEvent.click(button(strings.order.devPay))
+    await waitFor(() => expect(slot).toHaveTextContent(strings.order.devPayHint))
   })
 })
 

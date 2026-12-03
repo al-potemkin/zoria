@@ -154,14 +154,27 @@ test.describe('cabinet and order page, signed in', () => {
     expect(gateway.calls.some(call => call.includes('/api/order/manage'))).toBe(false)
   })
 
-  test('a manager sees the customer cabinet and no management section', async ({ page }) => {
+  test('a manager sees the customer cabinet, and the management block only for a panel that exists', async ({ page }) => {
     await mockGateway(page)
     const blocked = await signInAndGoto(page, '/account', ['ORDER_MANAGER'])
     test.skip(blocked !== null, blocked ?? undefined)
 
     await expect(page.getByRole('heading', { name: 'Кабинет' })).toBeVisible()
-    // F10 has not been started by the owner, so roles change nothing yet (Q15).
+    // F10b is in, F10c is not: the orders panel has no route yet, so its role gets no «Управление»
+    // at all rather than a tab that would 404 (`navigation.ts` `built`, and Q15 for the rest).
     await expect(page.getByRole('heading', { name: 'Управление' })).toHaveCount(0)
+  })
+
+  test('the stock panel is the one thing the cabinet offers an inventory manager', async ({ page }) => {
+    await mockGateway(page)
+    const blocked = await signInAndGoto(page, '/account', ['INVENTORY_MANAGER'])
+    test.skip(blocked !== null, blocked ?? undefined)
+
+    await expect(page.getByRole('heading', { name: 'Управление' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Склад' })).toHaveAttribute('href', /\/account\/manage\/stock$/)
+    // The two panels the owner has not started are not offered as broken links.
+    await expect(page.getByRole('link', { name: 'Заказы' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Товары' })).toHaveCount(0)
   })
 
   test('editing the profile sends the complete object back', async ({ page }) => {

@@ -18,8 +18,8 @@ export function OrderDelivery({ delivery }: { delivery: OrderDeliveryView | null
     : []
 
   return (
-    <section aria-labelledby="order-delivery" className="mt-12">
-      <h2 id="order-delivery" className="text-xs uppercase tracking-[0.2em] text-muted">
+    <section aria-labelledby="order-delivery" className="mt-6">
+      <h2 id="order-delivery" className="text-base uppercase tracking-[0.2em] text-muted">
         {strings.order.delivery}
       </h2>
 

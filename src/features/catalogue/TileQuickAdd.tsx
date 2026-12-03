@@ -49,7 +49,11 @@ type TileQuickAddProps = {
 export function TileQuickAdd({ tile, onPreview, chosen, onPick }: TileQuickAddProps) {
   const detail = useProductDetail(tile.id)
 
-  const product = detail.data ? toProductView(detail.data) : null
+  // Read with `showInactive`, so the two silences below can be told apart: “this perfume is not
+  // sold” and “we could not read this perfume”. Both come back as `active: false` otherwise.
+  const viewed = detail.data ? toProductView(detail.data, { showInactive: true }) : null
+  // The panel only ever sells what the storefront sells.
+  const product = viewed && viewed.active ? viewed : null
   const buyable = product ? product.variants.filter(canAdd) : []
   const offered = resolveVariant(buyable, chosen?.sku ?? null)
   // The size the panel sells. A choice the shop can no longer ship is not a choice, so the
@@ -70,6 +74,12 @@ export function TileQuickAdd({ tile, onPreview, chosen, onPick }: TileQuickAddPr
         <Skeleton className="h-11 w-full" />
       </div>
     )
+  }
+
+  if (viewed && !viewed.active) {
+    // Owner decision (2026-12-02): a product taken off the storefront is not buyable anywhere on
+    // it — and a manager, for whom the gateway lists it, is told that instead of a load failure.
+    return <p className="text-sm text-muted">{strings.common.notOnStorefront}</p>
   }
 
   if (detail.isError || !product) {

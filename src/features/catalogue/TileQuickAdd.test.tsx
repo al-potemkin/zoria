@@ -170,6 +170,23 @@ describe('TileQuickAdd', () => {
     expect(screen.queryByRole('button', { name: new RegExp(strings.product.add) })).toBeNull()
   })
 
+  // Owner decision (F10b): a product taken off the storefront is not buyable anywhere on it, so
+  // a manager who sees the hidden tile is told that — and gets no basket, no menu, no guess.
+  it('offers nothing when the product itself is hidden', () => {
+    detail.mockReturnValue({
+      data: { ...product([variant()]), active: false },
+      isPending: false,
+      isError: false,
+      error: null,
+    } as ReturnType<typeof useProductDetail>)
+    render(<TileQuickAdd tile={tile} chosen={null} onPreview={preview} onPick={pick} />)
+
+    expect(screen.getByText(strings.common.notOnStorefront)).toBeInTheDocument()
+    expect(screen.queryByText(strings.catalogue.quickAddFailed)).toBeNull()
+    expect(screen.queryByRole('button', { name: new RegExp(strings.product.add) })).toBeNull()
+    expect(pick).not.toHaveBeenCalled()
+  })
+
   it('points at the card below when the product cannot be read', () => {
     detail.mockReturnValue({
       data: undefined,

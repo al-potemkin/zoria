@@ -133,7 +133,7 @@ export interface paths {
          * Update a product variant
          * @description Updates the price and/or status (active/inactive) of a product variant. If the last active variant is deactivated, the product is automatically deactivated.
          */
-        patch: operations["updateVariant"];
+        patch: operations["updateProductVariant"];
         trace?: never;
     };
     "/internal/variants": {
@@ -167,7 +167,7 @@ export interface paths {
          * Get catalog filters with counts
          * @description Returns available values for the catalog filter panel, e.g. 'Dior (12)'. Each filter count is calculated without applying that filter itself.
          */
-        get: operations["getFilters"];
+        get: operations["getCatalogFilters"];
         put?: never;
         post?: never;
         delete?: never;
@@ -340,6 +340,7 @@ export interface components {
             minPrice?: number;
             volumes?: number[];
             inStock?: boolean;
+            active?: boolean;
         };
         PageResponseCatalogItemResponse: {
             content?: components["schemas"]["CatalogItemResponse"][];
@@ -960,7 +961,7 @@ export interface operations {
             };
         };
     };
-    updateVariant: {
+    updateProductVariant: {
         parameters: {
             query?: never;
             header?: never;
@@ -1099,7 +1100,7 @@ export interface operations {
             };
         };
     };
-    getFilters: {
+    getCatalogFilters: {
         parameters: {
             query?: {
                 /** @description Brand names, multiple allowed (OR within the filter) */

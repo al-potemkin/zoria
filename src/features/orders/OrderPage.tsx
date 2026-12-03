@@ -45,7 +45,7 @@ export function OrderPage() {
     const error = toAppError(order.error)
     return (
       <Page>
-        <h1 className="text-3xl">{strings.order.title}</h1>
+        <h1 className="border-b border-sand pb-2 text-3xl">{strings.order.title}</h1>
         <ErrorState
           title={error.status === 404 ? strings.order.notFoundTitle : strings.states.errorTitle}
           message={error.message}
@@ -64,9 +64,17 @@ export function OrderPage() {
 
   return (
     <Page className="content-in">
-      <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+      {/* The rule the catalogue and the cart put under their title (owner request): one hairline,
+          `pb-2` under the word — not a line the status card opens itself, 32 px below the title.
+
+          «В кабинет» is the row's one tall thing (a 44 px touch target), and an in-flow sibling
+          that tall pushes the hairline ~7 px further from the word, so from `sm` up it stands on
+          the rule instead of sitting inside the row. `sm` is where the column is at least 576 px
+          wide and cannot crowd the short word «Заказ» and the link together; below it the row
+          wraps as it always did, and the target keeps its full height. */}
+      <header className="relative flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-b border-sand pb-2">
         <h1 className="text-3xl">{strings.order.title}</h1>
-        <ToHistory />
+        <ToHistory className="sm:absolute sm:right-0 sm:bottom-2" />
       </header>
 
       <OrderStatusCard
@@ -118,16 +126,23 @@ function ToHistory({ className = '' }: { className?: string }) {
 function OrderSkeleton() {
   return (
     <Page>
-      <h1 className="text-3xl">{strings.order.title}</h1>
-      <div aria-hidden="true" className="mt-8 border-t-2 border-ink pt-8">
-        <div className="flex flex-wrap justify-between gap-x-10 gap-y-4">
+      {/* The same shape the loaded page takes: the rule under the title, then the status block
+          under the rule. Everything the card will say is here in the order it will be said. */}
+      <header className="relative flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-b border-sand pb-2">
+        <h1 className="text-3xl">{strings.order.title}</h1>
+        <Skeleton className="h-7 w-28 sm:absolute sm:right-0 sm:bottom-2" />
+      </header>
+      <div aria-hidden="true" className="mt-5">
+        <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-5">
           <Skeleton className="h-9 w-48" />
           <Skeleton className="h-7 w-32" />
         </div>
-        <Skeleton className="mt-5 h-4 w-64" />
-        <Skeleton className="mt-7 h-11 w-full max-w-md" />
-        <Skeleton className="mt-12 h-4 w-40" />
-        <Skeleton className="mt-5 h-16 w-full" />
+        <Skeleton className="mt-4 h-4 w-64" />
+        <Skeleton className="mt-4 h-3 w-32" />
+        <Skeleton className="mt-2 h-4 w-48" />
+        <Skeleton className="mt-3 h-11 w-full max-w-md" />
+        <Skeleton className="mt-8 h-4 w-40" />
+        <Skeleton className="mt-2 h-16 w-full" />
         <Skeleton className="mt-3 h-16 w-4/5" />
       </div>
       <p role="status" className="mt-6 text-sm text-muted">

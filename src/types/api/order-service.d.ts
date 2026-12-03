@@ -88,6 +88,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/order/manage/{id}/return/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a return
+         * @description Reject the return requested by the customer.
+         */
+        post: operations["rejectReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/order/manage/{id}/return/confirm": {
         parameters: {
             query?: never;
@@ -280,7 +300,7 @@ export interface components {
             /** Format: uuid */
             userId?: string;
             /** @enum {string} */
-            status?: "AWAITING_PAYMENT" | "PAID" | "SHIPPED" | "RETURN_REQUESTED" | "RETURNED" | "CANCELLED" | "EXPIRED";
+            status?: "AWAITING_PAYMENT" | "PAID" | "SHIPPED" | "RETURN_REQUESTED" | "RETURN_REJECTED" | "RETURNED" | "CANCELLED" | "EXPIRED";
             totalAmount?: number;
             /** Format: date-time */
             expiresAt?: string;
@@ -295,7 +315,7 @@ export interface components {
             /** Format: uuid */
             userId?: string;
             /** @enum {string} */
-            status?: "AWAITING_PAYMENT" | "PAID" | "SHIPPED" | "RETURN_REQUESTED" | "RETURNED" | "CANCELLED" | "EXPIRED";
+            status?: "AWAITING_PAYMENT" | "PAID" | "SHIPPED" | "RETURN_REQUESTED" | "RETURN_REJECTED" | "RETURNED" | "CANCELLED" | "EXPIRED";
             totalAmount?: number;
             /** Format: date-time */
             expiresAt?: string;
@@ -667,6 +687,83 @@ export interface operations {
             };
         };
     };
+    rejectReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Order ID
+                 * @example 3fa85f64-5717-4562-b3fc-2c963f66afa6
+                 */
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Return successfully rejected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrderResponse"];
+                };
+            };
+            /** @description Request validation failed or a parameter has an invalid format (see errors[] for details) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication token is missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Insufficient permissions: manager role is required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Return cannot be rejected in the current order status */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
     confirmReturn: {
         parameters: {
             query?: never;
@@ -857,7 +954,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Order status to filter by */
-                status?: "AWAITING_PAYMENT" | "PAID" | "SHIPPED" | "RETURN_REQUESTED" | "RETURNED" | "CANCELLED" | "EXPIRED";
+                status?: "AWAITING_PAYMENT" | "PAID" | "SHIPPED" | "RETURN_REQUESTED" | "RETURN_REJECTED" | "RETURNED" | "CANCELLED" | "EXPIRED";
                 /** @description Page number starting from 0 */
                 page?: number;
                 /** @description Page size, 1 to 50 */

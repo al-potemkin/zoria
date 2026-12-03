@@ -84,6 +84,23 @@ describe('toCartLineView — a line the backend no longer accepts', () => {
     expect(view).toMatchObject({ refreshState: 'unavailable', unavailableReason: 'variant-unavailable' })
   })
 
+  // Owner decision (F10b): a product taken off the storefront is not sold, so a line that was
+  // in the cart before it was hidden is marked and excluded — even while its variant is active
+  // and in stock. The backend stays the one refusing the order; the cart only says so first.
+  it('marks a line of a product that was hidden after it was added', () => {
+    const view = toCartLineView(line(), loaded(product({ active: false })))
+
+    expect(view).toMatchObject({
+      refreshState: 'unavailable',
+      unavailableReason: 'product-inactive',
+      price: 3200, // like every marked line, it keeps the price it stored; only the total leaves it out
+    })
+  })
+
+  it('keeps a line when the response simply does not say whether the product is active', () => {
+    expect(toCartLineView(line(), loaded(product({ active: undefined }))).refreshState).toBe('ok')
+  })
+
   it('marks an inactive variant unavailable even while it is in stock', () => {
     const view = toCartLineView(
       line(),

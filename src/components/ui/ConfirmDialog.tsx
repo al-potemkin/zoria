@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { Button } from '@/components/ui/Button'
 import { strings } from '@/lib/strings'
 
@@ -16,6 +16,16 @@ type ConfirmDialogProps = {
    * look like one that did.
    */
   error?: string | null
+  /**
+   * The question the manager answers before confirming (F10: a quantity for a receipt). The
+   * dialog is the only place this value exists, so an error keeps it — the form is not lost.
+   */
+  children?: ReactNode
+  /**
+   * `true` makes the panel a `<form>`: `Enter` in a field confirms, and the primary button
+   * submits instead of clicking. `Esc` still cancels — the keydown handler above owns it.
+   */
+  form?: boolean
   onConfirm: () => void
   onClose: () => void
 }
@@ -39,6 +49,8 @@ export function ConfirmDialog({
   rejectLabel = strings.order.confirm.reject,
   busy = false,
   error = null,
+  children,
+  form = false,
   onConfirm,
   onClose,
 }: ConfirmDialogProps) {
@@ -70,7 +82,11 @@ export function ConfirmDialog({
 
       const panel = panelRef.current
       if (!panel) return
-      const focusable = [...panel.querySelectorAll<HTMLElement>('button:not([disabled])')]
+      const focusable = [
+        ...panel.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), a[href]',
+        ),
+      ]
       if (focusable.length === 0) return
 
       const first = focusable[0]
@@ -94,6 +110,41 @@ export function ConfirmDialog({
     return () => document.removeEventListener('keydown', onKeyDown, true)
   }, [onClose])
 
+  const panelBody = (
+    <>
+      <h2 id={titleId} className="font-serif text-2xl leading-tight">
+        {title}
+      </h2>
+      {hint ? (
+        <p id={hintId} className="mt-2 max-w-prose text-sm text-muted">
+          {hint}
+        </p>
+      ) : null}
+      {error ? (
+        <p id={errorId} role="alert" className="mt-3 text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+      {children}
+
+      <div className="mt-6 flex flex-wrap gap-3">
+        {/* `type="button"` always: inside a form this button must never be the implicit submit. */}
+        <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
+          {rejectLabel}
+        </Button>
+        <Button
+          type={form ? 'submit' : 'button'}
+          variant="primary"
+          onClick={form ? undefined : onConfirm}
+          disabled={busy}
+          aria-busy={busy}
+        >
+          {confirmLabel}
+        </Button>
+      </div>
+    </>
+  )
+
   return (
     <div
       // The backdrop is not a control, but a click on it is the same "no" as the reject
@@ -112,28 +163,19 @@ export function ConfirmDialog({
         tabIndex={-1}
         className="w-full max-w-md rounded-sm border border-sand bg-ivory p-6 shadow-soft outline-none"
       >
-        <h2 id={titleId} className="font-serif text-2xl leading-tight">
-          {title}
-        </h2>
-        {hint ? (
-          <p id={hintId} className="mt-2 max-w-prose text-sm text-muted">
-            {hint}
-          </p>
-        ) : null}
-        {error ? (
-          <p id={errorId} role="alert" className="mt-3 text-sm text-danger">
-            {error}
-          </p>
-        ) : null}
-
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
-            {rejectLabel}
-          </Button>
-          <Button variant="primary" onClick={onConfirm} disabled={busy} aria-busy={busy}>
-            {confirmLabel}
-          </Button>
-        </div>
+        {form ? (
+          <form
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault()
+              onConfirm()
+            }}
+          >
+            {panelBody}
+          </form>
+        ) : (
+          panelBody
+        )}
       </div>
     </div>
   )
