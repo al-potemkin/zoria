@@ -8,8 +8,9 @@ import { strings } from '@/lib/strings'
 
 /**
  * The «Управление» block (requirements, "Roles and Navigation"): one entry per role, nothing at
- * all for a customer. Only the stock panel is built today, so a role whose panel is still ahead
- * of us (F10a, F10c) is listed here but not offered — see `navigation.ts`.
+ * all for a customer. The warehouse (F10b) and the orders panel (F10c) are built; the product panel
+ * (F10a) is still ahead of us, so a role whose panel is not built is listed in `navigation.ts` but
+ * not offered.
  */
 function authStub(roles: string[]): AuthValue {
   return {
@@ -33,6 +34,7 @@ function renderWith(roles: string[], element: ReactNode = <ManagerSection />) {
 }
 
 const stockTab = () => screen.getByRole('link', { name: strings.admin.tabs.INVENTORY_MANAGER })
+const ordersTab = () => screen.getByRole('link', { name: strings.admin.tabs.ORDER_MANAGER })
 
 describe('ManagerSection', () => {
   it('does not exist for a customer — not even an empty heading', () => {
@@ -62,8 +64,16 @@ describe('ManagerSection', () => {
     renderWith(['INVENTORY_MANAGER', 'PRODUCT_MANAGER', 'ORDER_MANAGER'])
 
     expect(stockTab()).toBeTruthy()
+    expect(ordersTab()).toBeTruthy()
     expect(screen.queryByRole('link', { name: strings.admin.tabs.PRODUCT_MANAGER })).toBeNull()
-    expect(screen.queryByRole('link', { name: strings.admin.tabs.ORDER_MANAGER })).toBeNull()
+  })
+
+  /** The path segment is the owner's, not a detail of this file: a bookmark must keep working. */
+  it('points every built panel at the URL of the requirements', () => {
+    renderWith(['INVENTORY_MANAGER', 'ORDER_MANAGER'])
+
+    expect(stockTab().getAttribute('href')).toBe('/account/manage/stock')
+    expect(ordersTab().getAttribute('href')).toBe('/account/manage/orders')
   })
 
   it('stays silent for a role whose panel is not built yet', () => {

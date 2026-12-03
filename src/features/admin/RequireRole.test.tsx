@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { RequireRole } from '@/features/admin/RequireRole'
+import type { ManagerRole } from '@/lib/auth/roles'
 import { AuthContext, type AuthValue } from '@/lib/auth/context'
 import { strings } from '@/lib/strings'
 
@@ -12,6 +13,7 @@ import { strings } from '@/lib/strings'
  * requests, and the panel shows that answer with the same words.
  */
 const PANEL = '/account/manage/stock'
+const ORDERS = '/account/manage/orders'
 
 function authStub(over: Partial<AuthValue> = {}): AuthValue {
   return {
@@ -32,16 +34,16 @@ function Address() {
   return <p data-testid="address">{pathname}</p>
 }
 
-function renderPanel(auth: AuthValue) {
+function renderPanel(auth: AuthValue, panel: string = PANEL, role: ManagerRole = 'INVENTORY_MANAGER') {
   return render(
-    <MemoryRouter initialEntries={[PANEL]}>
+    <MemoryRouter initialEntries={[panel]}>
       <Address />
       <AuthContext.Provider value={auth}>
         <Routes>
           <Route
-            path="/account/manage/stock"
+            path={panel}
             element={
-              <RequireRole role="INVENTORY_MANAGER">
+              <RequireRole role={role}>
                 <p>table</p>
               </RequireRole>
             }
@@ -96,5 +98,25 @@ describe('RequireRole', () => {
 
     expect(noAccess()).toBeTruthy()
     expect(auth.signIn).not.toHaveBeenCalled()
+  })
+
+  /**
+   * The second panel is guarded by the same rule, not by a copy of it: `ORDER_MANAGER` opens
+   * `/account/manage/orders` and nothing else does.
+   */
+  it('keeps the orders panel from a manager of another role', () => {
+    renderPanel(authStub({ roles: ['INVENTORY_MANAGER'] }), ORDERS, 'ORDER_MANAGER')
+
+    expect(noAccess()).toBeTruthy()
+    expect(screen.queryByText('table')).toBeNull()
+    // …and the address is still the one they typed: the screen explains, it does not hide.
+    expect(screen.getByTestId('address').textContent).toBe(ORDERS)
+  })
+
+  it('lets the orders manager into the orders panel', () => {
+    renderPanel(authStub({ roles: ['ORDER_MANAGER'] }), ORDERS, 'ORDER_MANAGER')
+
+    expect(screen.getByText('table')).toBeTruthy()
+    expect(noAccess()).toBeNull()
   })
 })

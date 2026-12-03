@@ -67,9 +67,36 @@ export function orderStatusLabel(value: string | null | undefined): string {
   return strings.order.unknownStatus.replace('{status}', value)
 }
 
-/** The actions this status may offer, in display order. */
+/**
+ * The actions this status may offer, in display order.
+ *
+ * **Customer** actions. The management panel has its own map just below — a manager and a
+ * customer can stand in front of the same `PAID` order and be allowed different things, so the
+ * two lists are not one list with a role argument.
+ */
 export function orderActions(value: string | null | undefined): readonly OrderAction[] {
   return isOrderStatus(value) ? (actionsByStatus[value] ?? []) : []
+}
+
+/** What the orders panel (F10c) may offer a manager for one status. */
+export type ManagerOrderAction = 'ship' | 'confirmReturn' | 'rejectReturn'
+
+/**
+ * The manager's half of the table, from `admin-panel-requirements.md`: ship a paid order, decide
+ * a return request. Nothing else — contents, prices and the address of an order are not editable
+ * anywhere, and every other status is "view only", `RETURN_REJECTED` included (the document calls
+ * it terminal). An unknown status offers nothing for the same reason it offers nothing to a
+ * customer: this map is a hint about the backend's state machine, never a claim about it, and the
+ * `409` of all three operations says in words that the status was not the one the button expected.
+ */
+const managerActionsByStatus: Partial<Record<OrderStatusValue, readonly ManagerOrderAction[]>> = {
+  PAID: ['ship'],
+  RETURN_REQUESTED: ['confirmReturn', 'rejectReturn'],
+}
+
+/** The actions this status may offer a manager, in display order. */
+export function managerActions(value: string | null | undefined): readonly ManagerOrderAction[] {
+  return isOrderStatus(value) ? (managerActionsByStatus[value] ?? []) : []
 }
 
 /**

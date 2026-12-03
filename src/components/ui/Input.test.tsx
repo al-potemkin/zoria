@@ -44,6 +44,20 @@ describe('Input', () => {
   })
 
   /**
+   * A placeholder is a hint living inside the box, not a value (owner request, 2026-12-03): at the
+   * size of typed text «UUID товара из каталога» read as the field's own name, twice — once in the
+   * small capitals above, once in full inside. The **value** keeps 16 px, because below that iOS
+   * Safari zooms the page when a field takes focus, and by then the placeholder is gone anyway.
+   */
+  it('writes the placeholder smaller than the value', () => {
+    render(<Input label="Код товара" name="productId" placeholder="UUID товара из каталога" />)
+
+    const input = screen.getByRole('textbox')
+    expect(input.className).toContain('placeholder:text-xs')
+    expect(input.className).toContain('text-base')
+  })
+
+  /**
    * The one place the reservation is given back: a toolbar is a row of boxes that must sit on one
    * line, and the empty line under a field that cannot be invalid is a 21 px gap in that row.
    * Asserted as "there is no slot at all", because a hidden slot would be the same bug in a

@@ -209,6 +209,36 @@ describe('StockPage — the table', () => {
     )
   })
 
+  /**
+   * The measures of the columns are written down, not left to the content (owner request): a long
+   * article or a long perfume name must cost a line inside its own column and never move the
+   * columns next to it — nor move the whole table between two pages, which is the same complaint
+   * wearing another dress. Under `table-fixed` the measures come from the `<colgroup>` alone, so
+   * what a test can promise is that the group exists and covers every heading, one `<col>` per
+   * `<th>`, which is the one way the two lists can drift apart.
+   */
+  it('gives every column its own measure instead of letting the content decide', async () => {
+    renderPage()
+    await loaded()
+
+    const region = tableRegion()
+    const cols = region.querySelectorAll('col')
+    const headings = within(region).getAllByRole('columnheader')
+
+    expect(headings).toHaveLength(7)
+    expect(cols).toHaveLength(headings.length)
+
+    /**
+     * …and the measures add up to the minimum the table itself asks for. Nothing in CSS or in
+     * React ties those two numbers together, so the day someone widens a column and forgets the
+     * `min-w`, the columns are quietly squeezed back below what they were given — the exact bug
+     * this table exists to prevent, arriving from the other side.
+     */
+    const px = (value: string) => Number(value.match(/\[(\d+)px\]/)?.[1] ?? 0)
+    const sum = Array.from(cols).reduce((total, col) => total + px(col.className), 0)
+    expect(px(screen.getByRole('table').className)).toBe(sum)
+  })
+
   it('asks for the next page and leaves that in the URL', async () => {
     list.mockResolvedValue(firstPage([position()], { totalElements: 40, totalPages: 2 }))
     renderPage()
@@ -320,6 +350,31 @@ describe('StockPage — stocktaking', () => {
     fireEvent.click(button(strings.admin.stock.setOnHand.confirm))
 
     await waitFor(() => expect(onHandWrite).toHaveBeenCalledTimes(1))
+  })
+
+  /**
+   * The warning about a lower number owns a line **before** it has anything to say (owner request,
+   * 2026-12-03). The sentence arrives the moment a typed number drops under the current remainder,
+   * and a paragraph growing out of nothing pushed the two buttons — and with them the whole panel,
+   * since the panel is centred — 37 px down. The test is the same element on both sides of the
+   * change: same height, same place, nothing moved.
+   */
+  it('keeps the line of the reduction warning while the number is still the same', async () => {
+    renderPage()
+    await loaded()
+
+    await openDialog('setOnHand')
+    const before = await within(screen.getByRole('dialog')).findAllByRole('status')
+    expect(before).toHaveLength(1)
+    expect(before[0].textContent).toBe('')
+
+    fireEvent.change(field(strings.admin.stock.setOnHand.field), { target: { value: '1' } })
+
+    const after = await within(screen.getByRole('dialog')).findAllByRole('status')
+    expect(after[0]).toBe(before[0])
+    expect(after[0].textContent).toBe(
+      strings.admin.stock.setOnHand.reduceHint.replace('{from}', '40').replace('{to}', '1'),
+    )
   })
 
   /**

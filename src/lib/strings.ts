@@ -80,6 +80,15 @@ export const strings = {
       cancel: 'Отменить заказ уже нельзя.',
       return: 'Запросить возврат сейчас нельзя.',
       onHand: 'Нельзя задать остаток меньше зарезервированного',
+      /**
+       * The three `409`s of the orders panel (F10c), in the wording the requirements name per
+       * operation. They are separate strings because the manager has to know *which* attempt
+       * failed and what it changed nothing: each of the three sentences says «the status is not
+       * the one you thought», and the answer to that is always the same — re-read the order.
+       */
+      ship: 'Заказ нельзя отправить в текущем статусе',
+      returnConfirm: 'Возврат нельзя подтвердить: статус заказа изменился',
+      returnReject: 'Возврат нельзя отклонить: статус заказа изменился',
     },
   },
 
@@ -417,6 +426,89 @@ export const strings = {
       notice: { saved: 'Остаток обновлён' },
       /** Empty list and `404` both point at the same delay (requirements, "Stock Panel"). */
       emptyHint: 'Строка нового товара появляется на складе с задержкой — обновите список через несколько секунд.',
+    },
+
+    /**
+     * F10c, the orders panel. The status **labels** are not here — they are `strings.order.status`,
+     * the one module that says what a status means, which the requirements name explicitly
+     * ("Labels are the same as the customer sees on the order page").
+     */
+    orders: {
+      title: 'Заказы',
+      filter: {
+        status: 'Статус',
+        /** The choice that means no filter at all; the URL stays clean when it is picked. */
+        all: 'Все',
+        /** Not a filter of its own: it is `status=RETURN_REQUESTED`, said in one click. */
+        returnsQueue: 'Возврат запрошен',
+      },
+      columns: {
+        id: 'Номер заказа',
+        createdAt: 'Создан',
+        status: 'Статус',
+        total: 'Сумма',
+        /** Printed only where a deadline still means something (requirements, "Orders Panel"). */
+        expiresAt: 'Срок оплаты',
+        actions: 'Действия',
+      },
+      actions: {
+        /** The way into the order from the list; the actions themselves live in the card. */
+        details: 'Подробнее',
+        ship: 'Отметить отправленным',
+        confirmReturn: 'Подтвердить возврат',
+        rejectReturn: 'Отклонить возврат',
+        /** The primary button of the question stage: the manager is not naming the action again, they are agreeing to it. */
+        confirm: 'Подтвердить',
+        cancel: 'Отмена',
+        close: 'Закрыть',
+      },
+      /**
+       * The question the manager answers before the request goes out, one sentence per operation,
+       * in the requirements' own words. A decision that ends an order is never a single click.
+       */
+      questions: {
+        ship: 'Заказ будет помечен как отправленный, клиент увидит статус «Отправлен».',
+        confirmReturn: 'Возврат будет подтверждён, товар вернётся на склад.',
+        rejectReturn: 'Запрос на возврат будет отклонён. Решение окончательное: заказ останется без возврата.',
+      },
+      details: {
+        title: 'Заказ {id}',
+        loading: 'Читаем заказ…',
+        /** A UUID nobody reads out loud; it is here for a support conversation, not for skimming. */
+        buyer: 'Покупатель',
+        delivery: 'Доставка',
+        items: 'Состав заказа',
+        item: {
+          sku: 'Артикул',
+          productId: 'Код товара',
+          price: 'Цена',
+          quantity: 'Кол-во',
+          total: 'Сумма',
+        },
+        volume: '{ml} мл',
+        recipient: 'Получатель',
+        phone: 'Телефон',
+        city: 'Город',
+        address: 'Адрес',
+      },
+      /** What changed, in the manager's own words, after the dialog closed. */
+      notice: {
+        ship: 'Заказ помечен как отправленный',
+        returnConfirmed: 'Возврат подтверждён',
+        /**
+         * Not «Возврат отклонён»: those are the words of the status itself, which this same card
+         * prints a few lines above. What the manager ended is the request, and the sentence about it
+         * has to be told apart from the status it produced — on screen, and in a test that looks for
+         * one of the two.
+         */
+        returnRejected: 'Запрос на возврат отклонён',
+      },
+      /**
+       * The row said one status, the order said another by the time it was read: somebody else
+       * decided this order while the dialog was opening. The sentence is the whole answer — the
+       * card underneath already shows the status the backend reports now, and nothing was sent.
+       */
+      stale: 'Статус заказа уже изменился — действие не отправлено.',
     },
   },
 

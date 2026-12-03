@@ -44,10 +44,18 @@ export function Input({
 
       {/* A text field indicates itself — the caret is where the cursor is — so no ring is
           drawn around it. `focus-visible:outline-none` opts out of the project-wide ring
-          defined in index.css, which every other control keeps. */}
+          defined in index.css, which every other control keeps.
+
+          `placeholder:text-xs` (owner request, 2026-12-03): a placeholder is a hint living inside
+          the box, not a value, and at the 16 px of typed text it outshouts the 12 px label above
+          the field — «UUID товара из каталога» read as the field's own name in caps twice. The
+          **typed** value stays 16 px on purpose: below 16 px iOS Safari zooms the page when a field
+          takes focus, and the placeholder is gone by the time anyone types. 12 px keeps
+          `text-muted`'s 4.55:1, which is enough — the reduced contrast bar applies to large text
+          only, and this is not large text. */}
       <input
         id={inputId}
-        className={`min-h-11 w-full rounded-sm border bg-cream px-3 text-base text-ink transition-colors placeholder:text-muted focus:outline-none focus-visible:outline-none ${
+        className={`min-h-11 w-full rounded-sm border bg-cream px-3 text-base text-ink transition-colors placeholder:text-xs placeholder:text-muted focus:outline-none focus-visible:outline-none ${
           error ? 'border-danger' : 'border-sand'
         } ${className}`}
         aria-invalid={error ? true : undefined}

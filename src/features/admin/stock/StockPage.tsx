@@ -6,11 +6,12 @@ import { AdminPager } from '@/features/admin/AdminPager'
 import {
   noLastRowRuleClass,
   rowBusyClass,
-  tableClass,
+  tableFixedClass,
   tableScrollClass,
   tdActionsClass,
   tdClass,
   tdCodeClass,
+  tdNameClass,
   tdNumberClass,
   thClass,
 } from '@/features/admin/table-styles'
@@ -242,6 +243,28 @@ function TableSkeleton({ rows }: { rows: number }) {
  * The wrapper scrolls sideways on a narrow screen and is focusable, so the keyboard can move
  * inside it; the actions stay in the row, never behind a menu.
  */
+/**
+ * The seven columns of this table, in order, with the measure each is given — see
+ * `tableFixedClass` for why the measures are written down rather than left to the content. They
+ * are a reading of the real content, not round numbers: an article is the smallest type on the row
+ * and may break, `productId` underneath the name is 36 characters and should not have to, and the
+ * last column is the one that cannot be guessed — «Пополнить» and «Задать остаток» beside each
+ * other on one line are 254 px, plus their gap and the padding of the cell.
+ *
+ * The product name is the only column that grows with whatever is spare, so a long name costs lines
+ * and not positions. The seven measures add up to the `min-w-[1170px]` of `tableFixedClass` — change
+ * one, change the other.
+ */
+const columns = [
+  'w-[150px]', // article
+  'w-[270px]', // product
+  'w-[110px]', // on hand
+  'w-[115px]', // reserved
+  'w-[105px]', // available
+  'w-[130px]', // updated
+  'w-[290px]', // actions
+]
+
 function StockTable({
   rows,
   busySku,
@@ -261,7 +284,18 @@ function StockTable({
       aria-label={strings.admin.stock.title}
       tabIndex={0}
     >
-      <table className={`${tableClass} ${followedByPager ? noLastRowRuleClass : ''}`}>
+      <table className={`${tableFixedClass} ${followedByPager ? noLastRowRuleClass : ''}`}>
+        {/* Under `table-fixed` the measures of the columns come from here and from nowhere else, so
+            a long article or a long name can only cost a line inside its own column (owner request).
+            Seven `<col>`s for seven `<th>`s; `columns` keeps the two in step. On a screen wider than
+            the minimum the spare is shared out proportionally — at 1280 px the article is 156 px
+            rather than the 150 declared, every column by the same ratio, and the alignment the whole
+            exercise is about does not move an inch. */}
+        <colgroup>
+          {columns.map((column) => (
+            <col key={column} className={column} />
+          ))}
+        </colgroup>
         <thead>
           <tr>
             <th scope="col" className={thClass}>{strings.admin.stock.columns.sku}</th>
@@ -277,7 +311,7 @@ function StockTable({
           {rows.map((row, index) => (
             <tr key={row.sku !== '' ? row.sku : `row-${index}`} className={row.sku === busySku ? rowBusyClass : undefined}>
               <th scope="row" className={tdCodeClass}>{row.sku || strings.admin.table.notSpecified}</th>
-              <td className={tdClass}>
+              <td className={tdNameClass}>
                 {/* The name arrives from a second read and may never come (a hidden product is not
                     readable without the PRODUCT_MANAGER role). `productId` is always shown, so the
                     row is complete either way (requirements, "Stock Panel"). */}

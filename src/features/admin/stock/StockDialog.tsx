@@ -123,11 +123,19 @@ export function StockDialog({ action, row, filters, onClose, onSaved }: StockDia
           }}
         />
 
-        {lowering ? (
-          <p role="status" className="text-sm text-danger">
-            {copy.setOnHand.reduceHint
-              .replace('{from}', String(row.onHand))
-              .replace('{to}', String(entered))}
+        {/* The warning owns a line that is there before it has anything to say — the rule `Input`
+            states for a field, applied to a dialog. It appears the moment a typed number comes in
+            below the current remainder, and a sentence arriving from nothing pushed the two buttons
+            down and with them the whole panel, since the panel is centred (owner request). The
+            height is the one Chromium gives a single `text-sm` line. Only «Сверка остатка» can say
+            this, so only that dialog pays for the line; «Пополнение» gets none. */}
+        {isSetOnHand ? (
+          <p role="status" className="min-h-[1.3125rem] text-sm text-danger">
+            {lowering
+              ? copy.setOnHand.reduceHint
+                  .replace('{from}', String(row.onHand))
+                  .replace('{to}', String(entered))
+              : ''}
           </p>
         ) : null}
       </div>

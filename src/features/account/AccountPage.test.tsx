@@ -498,11 +498,26 @@ describe('AccountPage — profile read failure and sign out', () => {
     expect(screen.queryByRole('button', { name: strings.auth.signOut })).toBeNull()
   })
 
-  /** AGENTS.md §7: until F10 the cabinet is the customer cabinet for everyone, managers included. */
-  it('has no management section for a manager', async () => {
+  /**
+   * F10 is worked one panel at a time (AGENTS.md §1), and the cabinet offers «Управление» for the
+   * panels this build actually has — the warehouse (F10b) and the orders panel (F10c). A manager is
+   * still a customer first: the profile and their own orders are on the same page either way.
+   */
+  it('opens the panels this build has for a manager, and no other', async () => {
     renderPage(authStub({ roles: ['ORDER_MANAGER', 'PRODUCT_MANAGER'] }))
     await ready()
 
-    expect(screen.queryByText('Управление')).toBeNull()
+    expect(screen.getByText(strings.admin.sectionTitle)).toBeTruthy()
+    expect(screen.getByRole('link', { name: strings.admin.tabs.ORDER_MANAGER })).toBeTruthy()
+    // `PRODUCT_MANAGER` is a real role in the token and a panel that does not exist yet: the promise
+    // of a link to a route nobody built is worse than no link.
+    expect(screen.queryByRole('link', { name: strings.admin.tabs.PRODUCT_MANAGER })).toBeNull()
+  })
+
+  it('stays the customer cabinet for a manager whose only panel is not built yet', async () => {
+    renderPage(authStub({ roles: ['PRODUCT_MANAGER'] }))
+    await ready()
+
+    expect(screen.queryByText(strings.admin.sectionTitle)).toBeNull()
   })
 })

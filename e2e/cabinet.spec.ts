@@ -160,9 +160,11 @@ test.describe('cabinet and order page, signed in', () => {
     test.skip(blocked !== null, blocked ?? undefined)
 
     await expect(page.getByRole('heading', { name: 'Кабинет' })).toBeVisible()
-    // F10b is in, F10c is not: the orders panel has no route yet, so its role gets no «Управление»
-    // at all rather than a tab that would 404 (`navigation.ts` `built`, and Q15 for the rest).
-    await expect(page.getByRole('heading', { name: 'Управление' })).toHaveCount(0)
+    // F10c is in (2026-12-03): an ORDER_MANAGER has a panel that exists, so the block is offered and
+    // points at the URL of the requirements. What is still not built (F10a) is still not offered.
+    await expect(page.getByRole('heading', { name: 'Управление' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Заказы' })).toHaveAttribute('href', /\/account\/manage\/orders$/)
+    await expect(page.getByRole('link', { name: 'Товары' })).toHaveCount(0)
   })
 
   test('the stock panel is the one thing the cabinet offers an inventory manager', async ({ page }) => {
@@ -172,7 +174,8 @@ test.describe('cabinet and order page, signed in', () => {
 
     await expect(page.getByRole('heading', { name: 'Управление' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Склад' })).toHaveAttribute('href', /\/account\/manage\/stock$/)
-    // The two panels the owner has not started are not offered as broken links.
+    // A role is offered its own panel only: the orders tab belongs to ORDER_MANAGER, the product one
+    // to a panel the owner has not started (F10a). Neither is offered as a broken or borrowed link.
     await expect(page.getByRole('link', { name: 'Заказы' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Товары' })).toHaveCount(0)
   })
