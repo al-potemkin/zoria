@@ -1,0 +1,13 @@
+import { chromium } from '@playwright/test'
+const b = await chromium.launch()
+const page = await b.newPage()
+page.on('console', (m) => console.log('[console]', m.type(), m.text().slice(0, 300)))
+page.on('request', (r) => { if (!r.url().startsWith('http://localhost:4173/assets')) console.log('[req]', r.method(), r.url().slice(0, 160)) })
+page.on('requestfailed', (r) => console.log('[reqfail]', r.url().slice(0, 160), r.failure()?.errorText))
+page.on('pageerror', (e) => console.log('[pageerror]', String(e).slice(0, 300)))
+await page.route('**/protocol/openid-connect/**', (route) => console.log('[idp]', route.request().method(), route.request().url().slice(0, 140), '-> ABORT'))
+await page.goto('http://localhost:4173/account')
+await page.waitForTimeout(4000)
+console.log('URL:', page.url())
+console.log('BODY:', (await page.locator('body').innerText()).slice(0, 300).replace(/\n/g, ' | '))
+await b.close()

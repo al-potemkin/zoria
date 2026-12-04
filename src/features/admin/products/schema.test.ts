@@ -63,10 +63,24 @@ describe('product form — the contract’s limits', () => {
     ['name', productLimits.name],
     ['brand', productLimits.brand],
     ['description', productLimits.description],
-    ['mainImage', productLimits.link],
   ] as const)('accepts %s at its ceiling of %i and refuses one more', (field, max) => {
     expect(productFormSchema.safeParse({ ...valid(), [field]: 'a'.repeat(max) }).success).toBe(true)
     expect(productFormSchema.safeParse({ ...valid(), [field]: 'a'.repeat(max + 1) }).success).toBe(false)
+  })
+
+  /**
+   * Not the rule of the three fields above: an image link is not counted out in this panel (owner
+   * request, 2026-12-04 — a signed CDN address is longer than 500 characters and the form has no
+   * business cutting it off mid-character). The gateway keeps its `maxLength: 500` and answers a longer
+   * one with `400` and `errors[]`, which is a sentence the manager reads under the row anyway.
+   */
+  it('does not count the characters of an image link', () => {
+    const long = 'https://cdn.example/'.padEnd(productLimits.link * 3, 'a')
+
+    expect(productFormSchema.safeParse({ ...valid(), mainImage: long }).success).toBe(true)
+    expect(productFormSchema.safeParse({ ...valid(), gallery: [{ value: long }] }).success).toBe(true)
+    // Required stays required, however short the link is.
+    expect(productFormSchema.safeParse({ ...valid(), mainImage: '   ' }).success).toBe(false)
   })
 
   /**

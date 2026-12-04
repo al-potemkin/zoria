@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { RefreshCw } from 'lucide-react'
-import { ManageTabs } from '@/features/admin/ManageTabs'
+import { PanelHeader } from '@/features/admin/PanelHeader'
 import { AdminPager } from '@/features/admin/AdminPager'
 import {
   noLastRowRuleClass,
@@ -54,12 +54,10 @@ export function StockPage() {
   const isEmpty = !table.isPending && !showError && (view?.rows.length ?? 0) === 0
 
   return (
-    <Page wide>
-      <ManageTabs />
-
-      {/* `mt-6` is the gap under the tab bar; with one panel there is no bar (see `ManageTabs`)
-          and the title is the page's first element, so the gap is not paid for. */}
-      <h1 className="mt-6 border-b border-sand pb-2 text-3xl first:mt-0">{strings.admin.stock.title}</h1>
+    // See `AppLayout` and the orders panel: a page that grows is what lets the pager of a short
+    // table sit above the footer instead of under the last row.
+    <Page wide className="flex grow flex-col">
+      <PanelHeader title={strings.admin.stock.title} />
 
       {/* The key is the URL's filter value: the back button, «Сбросить фильтр» and a pasted link
           all change it without anyone touching the field, and the field must not go on showing
@@ -92,7 +90,6 @@ export function StockPage() {
           // belong to, and the two buttons of that row are one request too many.
           busySku={dialog?.row.sku ?? null}
           // The pager opens with a `border-t` of its own: the last row must not add a second one.
-          followedByPager={view.totalPages > 1}
           onAction={(action, row) => setDialog({ action, row })}
         />
       ) : null}
@@ -105,12 +102,14 @@ export function StockPage() {
       ) : null}
 
       {view && view.rows.length > 0 && view.totalPages > 1 ? (
-        <AdminPager
-          page={filters.page}
-          totalPages={view.totalPages}
-          isFetching={table.isFetching}
-          onChange={(page) => update({ page })}
-        />
+        <div className="mt-auto pt-8">
+          <AdminPager
+            page={filters.page}
+            totalPages={view.totalPages}
+            isFetching={table.isFetching}
+            onChange={(page) => update({ page })}
+          />
+        </div>
       ) : null}
 
       {dialog ? (
@@ -268,13 +267,10 @@ const columns = [
 function StockTable({
   rows,
   busySku,
-  followedByPager,
   onAction,
 }: {
   rows: StockRow[]
   busySku: string | null
-  /** Whether the pager below draws its own rule, which the last row must not repeat. */
-  followedByPager: boolean
   onAction: (action: StockAction, row: StockRow) => void
 }) {
   return (
@@ -284,7 +280,9 @@ function StockTable({
       aria-label={strings.admin.stock.title}
       tabIndex={0}
     >
-      <table className={`${tableFixedClass} ${followedByPager ? noLastRowRuleClass : ''}`}>
+      {/* Never a rule under the final row: the pager below draws one, and where there is no pager a
+          line under the last row reads as a row cut off (owner request, 2026-12-04). */}
+      <table className={`${tableFixedClass} ${noLastRowRuleClass}`}>
         {/* Under `table-fixed` the measures of the columns come from here and from nowhere else, so
             a long article or a long name can only cost a line inside its own column (owner request).
             Seven `<col>`s for seven `<th>`s; `columns` keeps the two in step. On a screen wider than
@@ -351,7 +349,13 @@ function ProductCell({ productId }: { productId: string }) {
           the row is never a dead end. */}
       <Link
         to={`/products/${encodeURIComponent(productId)}`}
-        className="transition-colors hover:text-accent hover:underline motion-reduce:transition-none"
+        // Two lines and no more (owner request, 2026-12-04). The column already cannot move its
+        // neighbours — `table-fixed` settled that — but a name of six lines still made this row
+        // three times the height of its neighbours and left the numbers and the buttons floating in
+        // the middle of it. Clamped, every row stays within one line of its tallest control, and
+        // `title` gives the whole name back to whoever needs to read it.
+        title={name ?? undefined}
+        className="line-clamp-2 transition-colors hover:text-accent hover:underline motion-reduce:transition-none"
       >
         {name ?? strings.admin.table.notSpecified}
       </Link>
@@ -364,16 +368,15 @@ function ProductCell({ productId }: { productId: string }) {
  * `available` is the backend's own number and is never recomputed here. Zero is said in words as
  * well as digits: a status that lives only in a colour is not a status a screen reader sees.
  */
+/**
+ * `0` is said in words, and said once (owner request, 2026-12-04): «Нет в наличии» under a `0` is
+ * the same fact written twice, and the digit is the smaller of the two.
+ */
 function AvailableCell({ value }: { value: number | null }) {
   if (value === null) return <>{strings.admin.table.notSpecified}</>
   if (value !== 0) return <>{value}</>
 
-  return (
-    <>
-      <span className="block">{value}</span>
-      <span className="block text-xs uppercase tracking-[0.12em]">{strings.admin.stock.outOfStock}</span>
-    </>
-  )
+  return <span className="block text-xs uppercase tracking-[0.12em]">{strings.admin.stock.outOfStock}</span>
 }
 
 function RowActions({

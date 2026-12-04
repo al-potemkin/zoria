@@ -353,28 +353,38 @@ describe('StockPage — stocktaking', () => {
   })
 
   /**
-   * The warning about a lower number owns a line **before** it has anything to say (owner request,
-   * 2026-12-03). The sentence arrives the moment a typed number drops under the current remainder,
-   * and a paragraph growing out of nothing pushed the two buttons — and with them the whole panel,
-   * since the panel is centred — 37 px down. The test is the same element on both sides of the
-   * change: same height, same place, nothing moved.
+   * «Остаток уменьшится…» is said in the note line of the field itself (owner request,
+   * 2026-12-04): the same place and the same size as the limit sentence it stands in for, only in
+   * red. Before a number is typed that line holds `setOnHand.limit`; after a lower one it holds the
+   * reduction. One and the same element on both sides of the change — nothing arrives, nothing
+   * moves, and the second click is still the thing that lets the write go out.
    */
-  it('keeps the line of the reduction warning while the number is still the same', async () => {
+  it('says the reduction in the note line of the field, in red', async () => {
     renderPage()
     await loaded()
 
     await openDialog('setOnHand')
-    const before = await within(screen.getByRole('dialog')).findAllByRole('status')
-    expect(before).toHaveLength(1)
-    expect(before[0].textContent).toBe('')
+
+    // The line `Input` ties to the field with `aria-describedby` — the note, whatever it says.
+    function noteLine(): HTMLElement {
+      const id = field(strings.admin.stock.setOnHand.field).getAttribute('aria-describedby')
+      expect(typeof id).toBe('string')
+      return document.getElementById(id as string) as HTMLElement
+    }
+
+    const before = noteLine()
+    expect(before).toHaveTextContent(strings.admin.stock.setOnHand.limit)
+    expect(before).toHaveClass('text-xs')
+    expect(before).not.toHaveClass('text-danger')
 
     fireEvent.change(field(strings.admin.stock.setOnHand.field), { target: { value: '1' } })
 
-    const after = await within(screen.getByRole('dialog')).findAllByRole('status')
-    expect(after[0]).toBe(before[0])
-    expect(after[0].textContent).toBe(
+    const after = noteLine()
+    expect(after).toBe(before)
+    expect(after).toHaveTextContent(
       strings.admin.stock.setOnHand.reduceHint.replace('{from}', '40').replace('{to}', '1'),
     )
+    expect(after).toHaveClass('text-danger')
   })
 
   /**

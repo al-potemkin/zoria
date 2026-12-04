@@ -178,7 +178,7 @@ describe('useOrder + useOrderAction', () => {
     // The list here has no observer (the cabinet is not on screen), so it needs a gcTime that
     // outlives the test — otherwise it is collected before the action ever reaches it.
     const { client, wrapper } = setup({ gcTime: 60_000 })
-    const listKey = orderKeys.page(0, 20)
+    const listKey = orderKeys.history(20)
     client.setQueryData(listKey, { orders: [{ id, status: 'AWAITING_PAYMENT' }] })
 
     api.fetchOrder.mockResolvedValue(order())

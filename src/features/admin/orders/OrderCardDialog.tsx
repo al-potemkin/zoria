@@ -88,50 +88,53 @@ export function OrderCardDialog({ id, filters, initialAction = null, onClose }: 
   return (
     <ConfirmDialog
       wide
-      // The order's own id, in full: the list prints eight characters, and this is the place a
-      // support conversation copies them from. The title stays the same while the question is up —
-      // the record does not stop being this order because a decision is being made inside it.
-      title={details.title.replace('{id}', view?.id ?? id.slice(0, 8))}
+      // The order's own id, in full, next to the one word it belongs to (owner request, 2026-12-04):
+      // a UUID in serif at 28 px is a headline nobody can spell back over the phone, so the word is the
+      // title and the number keeps a font that says "copy this, do not read it". The list prints eight
+      // characters; this is where the whole one is taken from.
+      title={details.title}
+      titleNote={view?.id ?? id}
+      // The decisions of this order, in the row of buttons under the record and to the right of «Закрыть»
+      // — which therefore stays the leftmost control in every state of every order.
+      actions={
+        view !== null && !ask && done === null
+          ? actions.map((action) => (
+              <Button
+                key={action}
+                variant="secondary"
+                className="min-h-9! px-4 text-sm pointer-coarse:min-h-11!"
+                disabled={decision.isPending}
+                onClick={() => setPending(action)}
+              >
+                {copy.actions[action]}
+              </Button>
+            ))
+          : null
+      }
       confirmLabel={ask ? copy.actions.confirm : null}
       rejectLabel={ask ? copy.actions.cancel : copy.actions.close}
       busy={decision.isPending}
       error={decisionError}
-      // Below the scroll of a long record, always on screen: the decisions of this order and the one
-      // line that says what happened. Both are there before they have anything to say — the rule
-      // `Input` states for a field, and the rule this app learned the hard way twice (owner request,
-      // F10b): a panel whose content arrives later moves, and the buttons move with it. The actions
-      // own a row of their height whether or not this status has any, the sentence owns a line of its
-      // own, and because this footer never changes height, the record above it cannot grow or jump.
+      // Below the scroll of a long record, always on screen: the one line that says what happened, and
+      // under it the buttons. Both are there before they have anything to say — the rule `Input` states
+      // for a field, and the rule this app learned the hard way twice (owner request, F10b): a panel
+      // whose content arrives later moves, and the buttons move with it. Because this footer never
+      // changes height, the record above it cannot grow or jump.
       //
-      // While the question is up the row buttons step out and the question takes their measures: an
-      // answer does not move the «Подтвердить» the manager is aiming at.
+      // While the question is up, the record's decisions step out of the row and the question's two
+      // answers take their place: an answer does not move the «Подтвердить» the manager is aiming at.
       footer={
-        <>
-          <div className="mt-4 flex min-h-[2.75rem] flex-wrap items-center gap-2">
-            {view !== null && !ask && done === null
-              ? actions.map((action) => (
-                  <Button
-                    key={action}
-                    variant="secondary"
-                    className="min-h-9! px-4 text-sm pointer-coarse:min-h-11!"
-                    disabled={decision.isPending}
-                    onClick={() => setPending(action)}
-                  >
-                    {copy.actions[action]}
-                  </Button>
-                ))
-              : null}
-          </div>
-
-          <p
-            role="status"
-            className={`min-h-[1.3125rem] text-sm ${
-              done !== null ? 'text-success' : stale ? 'text-muted' : ''
-            }`}
-          >
-            {message}
-          </p>
-        </>
+        <p
+          role="status"
+          // `max-w-prose`: the sentence asks the manager to agree to something, and a sentence that runs
+          // the full width of a 672 px panel under a rule is the one line of this window that must be
+          // read (owner request, 2026-12-04: the ship question sat too far right, under the buttons).
+          className={`min-h-[1.3125rem] max-w-prose text-sm leading-snug ${
+            done !== null ? 'text-success' : stale ? 'text-muted' : ''
+          }`}
+        >
+          {message}
+        </p>
       }
       onClose={reject}
       onConfirm={() => {
@@ -278,7 +281,11 @@ function OrderLine({ line }: { line: OrderCardLine }) {
         <span className="text-ink">{line.sku ?? missing}</span>
         {' · '}
         <span>{volume}</span>
-        {' · '}
+      </p>
+      {/* The product's own code on a line of its own (owner request, 2026-12-04): it is a thirty-six
+          character identifier, and sharing a line with the article made both impossible to select or
+          to tell apart at a glance. */}
+      <p className="mt-1 text-xs text-muted [overflow-wrap:anywhere]">
         <span>{details.item.productId} </span>
         <span className="text-ink">{line.productId ?? missing}</span>
       </p>

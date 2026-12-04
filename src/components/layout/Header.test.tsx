@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -126,5 +126,67 @@ describe('Header auth actions', () => {
 
     fireEvent.click(buttons(strings.auth.signOut)[0])
     expect(auth.signOut).toHaveBeenCalledTimes(1)
+  })
+})
+
+/**
+ * The switcher between the management panels, which on a wide screen sits beside the panel's own
+ * title (`PanelHeader`) and from `md` down is a row of this burger instead — owner request,
+ * 2026-12-04: «на страницах Orders, Warehouse, Products переключатель «Товары»/«Остатки»/«Заказы»
+ * спрячь в бургер-меню». Two things are worth holding in a test: that it appears there at all, and
+ * that it appears nowhere else, because a «Товары» link on the storefront would promise a page no
+ * customer may open.
+ */
+describe('Header — the burger on a management panel', () => {
+  function renderAt(path: string, roles: string[]) {
+    render(
+      <AuthContext.Provider value={authStub({ user: { id: 'u-1', roles }, roles })}>
+        <Header />
+      </AuthContext.Provider>,
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
+        ),
+      },
+    )
+    return within(screen.getByRole('navigation', { name: strings.nav.mobileNav }))
+  }
+
+  const allRoles = ['PRODUCT_MANAGER', 'INVENTORY_MANAGER', 'ORDER_MANAGER']
+
+  it('carries the two panels the manager is not standing on', () => {
+    const menu = renderAt('/account/manage/products', allRoles)
+
+    expect(menu.getByRole('link', { name: strings.admin.tabs.INVENTORY_MANAGER })).toHaveAttribute(
+      'href',
+      '/account/manage/stock',
+    )
+    expect(menu.getByRole('link', { name: strings.admin.tabs.ORDER_MANAGER })).toHaveAttribute(
+      'href',
+      '/account/manage/orders',
+    )
+    // The panel being read is not offered twice (`ManageTabs` says why).
+    expect(menu.queryByRole('link', { name: strings.admin.tabs.PRODUCT_MANAGER })).toBeNull()
+  })
+
+  it('says nothing about panels to a customer whose token carries no role', () => {
+    // No role, so nothing to offer: the burger stays the storefront's own.
+    const menu = renderAt('/account', [])
+    expect(menu.queryByRole('link', { name: strings.admin.tabs.INVENTORY_MANAGER })).toBeNull()
+  })
+
+  it('keeps the switcher out of the burger of a manager reading the storefront', () => {
+    // A manager is a customer here. «Товары» in this menu would promise a page the gateway answers
+    // with a 403; a person who wants a panel has the URL, and the route decides.
+    const menu = renderAt('/catalogue', allRoles)
+    // Role names are the keys of that map, the panel labels its values — only the labels are links.
+    const labels = [
+      strings.admin.tabs.PRODUCT_MANAGER,
+      strings.admin.tabs.INVENTORY_MANAGER,
+      strings.admin.tabs.ORDER_MANAGER,
+    ]
+    for (const label of labels) {
+      expect(menu.queryByRole('link', { name: label })).toBeNull()
+    }
   })
 })

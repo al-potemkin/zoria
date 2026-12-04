@@ -1,31 +1,73 @@
-import { useState } from 'react'
+import { useRef } from 'react'
 import { Link } from 'react-router'
-import { Button } from '@/components/ui/Button'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { Price } from '@/components/ui/Price'
 import { scrollbarSkin } from '@/components/ui/scrollbar-skin'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { orderStatusLabel } from '@/features/orders/order-status'
-import { useOrderHistory } from '@/features/orders/queries'
+import { useOrderHistoryPages } from '@/features/orders/queries'
 import { formatDate } from '@/lib/format'
 import { toAppError } from '@/lib/errors'
 import { strings } from '@/lib/strings'
+import { useInfiniteScroll } from '@/lib/use-infinite-scroll'
 
 /**
- * «Мои заказы» — the customer's own orders, newest first, one page of 20 at a time. A row is a
- * link to the order page: the list only shows what `OrderSummaryResponse` carries (date, status,
- * total), and everything else is read where it is authoritative.
+ * «Мои заказы» — the customer's own orders, newest first, twenty at a time. A row is a link to the
+ * order page: the list only shows what `OrderSummaryResponse` carries (date, status, total), and
+ * everything else is read where it is authoritative.
+ *
+ * Six rows are on show; what follows them is behind the list's own scrollbar, and the next page
+ * arrives when that scrollbar reaches its end (owner request, 2026-12-05: «в секции с заказами
+ * максимальное количество заказов которое должно отображаться одновременно — 6, если больше, то
+ * должен появляться скролл. Так как в системе пагинация, то при достижении конца области
+ * прокрутки должна подгружаться следующая партия (страница) заказов»). The scroll that asks for
+ * the next page is therefore the list's, and `useInfiniteScroll` observes its sentinel against the
+ * list, not against the viewport.
+ *
+ * Two things follow, and both are visible here:
+ *
+ * — the page counter goes away, because there is no page to announce any more: what is on screen is
+ *   «the orders read so far», and the only honest statement about it is the one that appears while
+ *   the next twenty are on their way;
+ * — the rule under a row says «another order follows», so the final row of what has been read is not
+ *   closed with one, and when the next page arrives the rule comes back on its own — the row is no
+ *   longer the last, so the class stops applying to it.
+ *
+ * What is deliberately **not** on the region is `overscroll-contain`. The region this one replaces
+ * carried it, and the cabinet broke under it («на странице Кабинет сломан скролл»): measured in
+ * Chromium at 1280×900
+ * with the pointer on the list and the wheel turned 500 px, `scrollY` stayed 0 while 1420 px of page
+ * waited below, and `overscroll-contain` refused to hand the gesture back when the list's own rows
+ * ran out — «Управление», the footer and everything else under the list became unreachable. Without
+ * it, a flick past the end of the rows chains to the page, which is the browser's default. So:
+ * six rows in a box, as asked for, and the rest of the cabinet still one scroll away.
+ *
+ * A keyboard customer needs nothing extra: every row is a link, and tabbing forward scrolls the
+ * region to whatever receives focus.
  */
 export function OrderHistory() {
-  // Navigation state inside the section, so it stays out of the URL: the history has no meaning
-  // as a link to share, and returning from an order restarts the list where the customer left it.
-  const [page, setPage] = useState(0)
-  const history = useOrderHistory(page)
+  const history = useOrderHistoryPages()
+  const sentinelRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLUListElement>(null)
 
-  const view = history.data
+  const pages = history.data?.pages ?? []
+  const orders = pages.flatMap((page) => page.orders)
   const showError = history.error ? toAppError(history.error) : null
-  const totalPages = view?.totalPages ?? 0
-  const isEmpty = !history.isPending && !showError && (view?.orders.length ?? 0) === 0
+  // A failure of the *first* page is the whole section's failure; a failure of a later one leaves
+  // what is already read on screen, and the sentence about it belongs at the end of the list.
+  const firstPageFailed = pages.length === 0 && showError !== null
+  const moreFailed = pages.length > 0 && showError !== null
+  const isEmpty = !history.isPending && !showError && orders.length === 0
+
+  const loadMore = () => {
+    if (history.hasNextPage && !history.isFetchingNextPage) void history.fetchNextPage()
+  }
+  useInfiniteScroll({
+    rootRef: listRef,
+    targetRef: sentinelRef,
+    onLoadMore: loadMore,
+    enabled: history.hasNextPage === true && !history.isFetchingNextPage && !moreFailed,
+  })
 
   return (
     <section aria-labelledby="account-history" className="pt-8">
@@ -48,7 +90,7 @@ export function OrderHistory() {
         </div>
       ) : null}
 
-      {showError ? (
+      {firstPageFailed ? (
         <ErrorState
           topRule={false}
           message={showError.message}
@@ -61,72 +103,71 @@ export function OrderHistory() {
           on it (owner request). */}
       {isEmpty ? <p className="mt-3 text-muted">{strings.account.historyEmptyHint}</p> : null}
 
-      {view && view.orders.length > 0 ? (
-        <>
-          {/* Five rows, then the list scrolls (owner request) — with the one scrollbar skin of
-              the app (the filter block's), so a scrollable region looks like the other one.
+      {orders.length > 0 ? (
+        /* Six rows, then the list scrolls (owner request, 2026-12-05). The cap is `6 × 85.44px =
+           32.1rem`, and both numbers are measured in Chromium at 1280 px rather than derived: a row
+           is the `py-4` (32) around the date line and the status line, plus the 1 px rule — 85.44 px,
+           not 85, which is why the cap is 513.6 px and not a round 510: at 510 the sixth row loses a
+           third of a pixel and reads as a mistake. Spelled in `rem` and not in px on purpose: the app
+           sets `html { font-size: var(--text-base) }`, so a customer who raises their text size moves
+           the rows and the cap together and still sees six.
 
-              `425px` is five rows of this markup and no more: a row measures **85 px** in Chromium
-              (`py-4` top and bottom = 32, the date line `text-sm` = 20, its 2 px gap, the status
-              line `text-lg` = 30, plus the 1 px rule) — measured in a browser, not derived, because
-              the same row at 375 px wraps the total onto a second line and stands taller. That is
-              the price of a cap written in pixels: at a phone width fewer than five rows are
-              visible, and the scrollbar — not a cut-off row — is what says so.
-              `overscroll-contain` keeps a flick inside the list instead of throwing the whole
-              cabinet up and down behind it. */}
-          <ul
-            className={`content-in mt-2 max-h-[425px] overflow-y-auto overscroll-contain pr-1.5 ${scrollbarSkin}`}
-          >
-            {view.orders.map((order) => (
-              <li key={order.id} className="border-b border-sand">
-                <Link
-                  to={`/orders/${encodeURIComponent(order.id)}`}
-                  className="-mx-2 flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-sm px-2 py-4"
-                >
-                  {/* The row says date, status and total; without a word about what it is, two
-                      orders on one day are two links with one name. */}
-                  <span className="sr-only">{strings.account.openOrder}</span>
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="text-sm text-muted">
-                      {strings.account.placedOn} {formatDate(order.createdAt) || strings.common.notSpecified}
-                    </span>
-                    <span className="text-lg">{orderStatusLabel(order.status)}</span>
+           At a phone width a long price wraps the total onto a second line and the row stands taller,
+           so fewer than six fit and the scrollbar — not a cut-off row — is what says there is more.
+
+           `pl-2`/`pr-3.5` against the `-mx-2` of a row: a row's hover background has to bleed past the
+           text and must not be cut by the scroll box, so the region keeps exactly that much padding on
+           each side — 8 px of bleed, plus the 6 px the skin's scrollbar (`w-1.5`) takes, so no row is
+           ever written under it. Measured: `scrollWidth == clientWidth`, so the bleed costs no
+           horizontal scrollbar.
+
+           No `overscroll-contain`, and that is the one deliberate omission — the module comment
+           carries the measurement of what it cost when it was here. */
+        <ul
+          ref={listRef}
+          className={`content-in -mx-2 mt-2 max-h-[32.1rem] overflow-y-auto pl-2 pr-3.5 ${scrollbarSkin}`}
+        >
+          {orders.map((order) => (
+            <li key={order.id} className="border-b border-sand">
+              <Link
+                to={`/orders/${encodeURIComponent(order.id)}`}
+                className="-mx-2 flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-sm px-2 py-4"
+              >
+                {/* The row says date, status and total; without a word about what it is, two orders
+                    on one day are two links with one name. */}
+                <span className="sr-only">{strings.account.openOrder}</span>
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-sm text-muted">
+                    {strings.account.placedOn} {formatDate(order.createdAt) || strings.common.notSpecified}
                   </span>
-                  <Price value={order.totalAmount} className="text-lg" />
-                </Link>
-              </li>
-            ))}
-          </ul>
+                  <span className="text-lg">{orderStatusLabel(order.status)}</span>
+                </span>
+                <Price value={order.totalAmount} className="text-lg" />
+              </Link>
+            </li>
+          ))}
 
-          {totalPages > 1 ? (
-            <nav
-              aria-label={strings.account.pagination}
-              className="mt-6 flex items-center justify-between gap-4"
-            >
-              <Button
-                variant="secondary"
-                disabled={page <= 0 || history.isFetching}
-                onClick={() => setPage((current) => Math.max(0, current - 1))}
-              >
-                {strings.account.prevPage}
-              </Button>
-
-              <span aria-live="polite" className="text-sm text-muted">
-                {strings.account.page
-                  .replace('{current}', String(page + 1))
-                  .replace('{total}', String(totalPages))}
-              </span>
-
-              <Button
-                variant="secondary"
-                disabled={page + 1 >= totalPages || history.isFetching}
-                onClick={() => setPage((current) => current + 1)}
-              >
-                {strings.account.nextPage}
-              </Button>
-            </nav>
+          {/* The end of what has been read. It is observed, not clicked: when it comes into view the
+              next page is asked for. `aria-hidden` because the row itself means nothing to a
+              screen reader — the sentence inside it is a live region of its own. */}
+          {history.hasNextPage || history.isFetchingNextPage || moreFailed ? (
+            <li aria-hidden="true" className="border-b-0">
+              <div ref={sentinelRef} className="py-4">
+                {moreFailed ? (
+                  <span role="alert" className="text-sm text-danger">
+                    {showError.message}
+                  </span>
+                ) : (
+                  <span role="status" className="text-sm text-muted">
+                    {history.isFetchingNextPage
+                      ? strings.account.historyLoading
+                      : strings.account.historyMore}
+                  </span>
+                )}
+              </div>
+            </li>
           ) : null}
-        </>
+        </ul>
       ) : null}
     </section>
   )

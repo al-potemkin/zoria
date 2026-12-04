@@ -33,7 +33,25 @@ export function AppLayout() {
 
       <Header />
 
-      <main id="main" key={pathname} className="page-in flex-1">
+      {/* `flex flex-col` as well as `flex-1` (owner request, 2026-12-04: the pager of a short
+          management table floated in the middle of the screen while the footer sat at the bottom of
+          it, with a third of a page of nothing between them). `flex-1` alone makes this box tall
+          enough — measured 796 px of content box in a 900 px viewport — but a **block** box hands
+          that height to nothing: a child's `flex-grow` has no flex container to grow inside, and
+          its `height: 100%` has no definite parent to resolve against (measured: the page stayed
+          353 px and the pager 483 px above the footer). As a column box it does, and a page that
+          asks to grow (`Page` with `className="flex grow flex-col"`, which all three management
+          panels pass) can reach the bottom of the screen — which is where a «Далее» button belongs
+          when there are more rows but no room for them.
+
+          For every page that does not ask, nothing changes: it arrives as a single flex item with
+          `flex: 0 1 auto` and stretches across the width exactly as a block did.
+
+          `flex-1` gives this box `flex-basis: 0`, so its height would be free to collapse into the
+          content it holds if it were also allowed to shrink below it. It is not: no `min-h-0` here, so
+          the flex default `min-height: auto` keeps the box at least as tall as its page, and the
+          footer stays after the page instead of in the middle of it. */}
+      <main id="main" key={pathname} className="page-in flex flex-1 flex-col">
         <Outlet />
       </main>
 

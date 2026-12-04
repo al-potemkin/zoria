@@ -8,6 +8,14 @@ type InputProps = ComponentPropsWithoutRef<'input'> & {
   /** Helper text, e.g. a phone format example. Replaced by the error when there is one. */
   hint?: string
   /**
+   * `danger` keeps the hint in its own place and its own size but puts it in the colour of a
+   * warning (owner request, 2026-12-04: the stocktaking dialog said «Остаток уменьшится…» in a
+   * block of its own under the form, while the limit sentence sitting under the field was exactly
+   * where the manager was already looking). Not the `error` prop: an error switches the border and
+   * takes the hint's place, and here nothing is wrong with the number yet.
+   */
+  hintTone?: 'muted' | 'danger'
+  /**
    * Set to `false` in a **row of controls** (a toolbar) where nothing is ever going to be said
    * under the field: the reserved line would stand between the field and the buttons beside it
    * and the three boxes would not sit on one line. Every form keeps the default — see the note on
@@ -16,11 +24,25 @@ type InputProps = ComponentPropsWithoutRef<'input'> & {
   reserveMessageLine?: boolean
 }
 
+/**
+ * The three parts of a field, in the order they are stacked: a label, the control, one reserved
+ * message line.
+ *
+ * They are exported because a **row** of fields carries controls that are not fields — the arrows and the
+ * trash of the product form — and the only way such a control lands on the same line as the box it acts
+ * on, at every width and especially where a row wraps, is to occupy the same three parts itself: as
+ * invisible spacers, so the alignment is the layout's and not a magic offset somebody measured.
+ */
+export const fieldLabelClass = 'text-xs leading-4'
+export const fieldGapClass = 'gap-1.5'
+export const fieldMessageClass = 'min-h-[1.3125rem]'
+
 /** Labelled field: label above, helper/error below, focus ring from the global token. */
 export function Input({
   label,
   error,
   hint,
+  hintTone = 'muted',
   id,
   className = '',
   reserveMessageLine = true,
@@ -34,11 +56,11 @@ export function Input({
   const describedBy = error ? errorId : hint ? hintId : undefined
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={`flex flex-col ${fieldGapClass}`}>
       {/* The label style of the whole app for a field name (owner request): the same small
           capitals the read-only labels use, so «Телефон» above an input and «Телефон» in a
           review list are one thing. */}
-      <label htmlFor={inputId} className="text-xs uppercase tracking-[0.2em] text-muted">
+      <label htmlFor={inputId} className={`${fieldLabelClass} uppercase tracking-[0.2em] text-muted`}>
         {label}
       </label>
 
@@ -78,7 +100,12 @@ export function Input({
       {error || hint || reserveMessageLine ? (
         <p
           id={error ? errorId : hint ? hintId : undefined}
-          className={`min-h-[1.3125rem] ${error ? 'text-sm text-danger' : 'text-xs text-muted'}`}
+          // A live region only when the note has become a warning: the limit of a field is read
+          // once, a sentence about what the number the manager is typing is doing is not.
+          role={error || (hint && hintTone === 'danger') ? 'status' : undefined}
+          className={`${fieldMessageClass} ${
+            error ? 'text-sm text-danger' : hintTone === 'danger' ? 'text-xs text-danger' : 'text-xs text-muted'
+          }`}
         >
           {error ?? hint ?? ''}
         </p>

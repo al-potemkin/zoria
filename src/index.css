@@ -98,6 +98,21 @@
     align-items: center;
   }
 
+  /* A number box without the browser's spin buttons (owner request, 2026-12-04: the volume and the
+     price of a variant). The arrows are not a control anybody asked for: they are 18 px sitting inside
+     a 32 px column, they change a price by one on a click meant for something else, and a manager who
+     drags a selection across the number can land on one. The keypad is not lost with them — these
+     fields carry `inputMode`, which is what actually asks a device for digits. */
+  .input-plain-number {
+    appearance: textfield;
+  }
+
+  .input-plain-number::-webkit-outer-spin-button,
+  .input-plain-number::-webkit-inner-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+
   @supports (appearance: base-select) {
     .sort-control,
     .sort-control::picker(select) {

@@ -5,6 +5,13 @@ import { strings } from '@/lib/strings'
 
 type ConfirmDialogProps = {
   title: string
+  /**
+   * A value that belongs to the title but must not be set in its font (F10, owner request
+   * 2026-12-04): the UUID of an order standing next to «Заказ». A 36-character identifier in
+   * serif at 28 px reads like a headline nobody can spell back over the phone, so it is rendered
+   * in `titleNoteClass` — same line, its own voice.
+   */
+  titleNote?: string
   /** What will happen, in one sentence. */
   hint?: string
   /**
@@ -47,6 +54,16 @@ type ConfirmDialogProps = {
    * everything already fits without a scroll.
    */
   footer?: ReactNode
+  /**
+   * The controls the caller adds to the row of buttons (F10c: the decisions of an order — «Отправить»,
+   * «Подтвердить возврат»). They sit **before** the dialog's own two, which is the whole point: the way
+   * out of the window is then the leftmost control in every state of every record, and a button that
+   * does not move between rows is a button a fast click finds.
+   *
+   * Today they come with `wide` mode, where the record's actions belong under the record and not at the
+   * end of its scroll.
+   */
+  actions?: ReactNode
   onConfirm?: () => void
   onClose: () => void
 }
@@ -63,8 +80,17 @@ type ConfirmDialogProps = {
  * it, Tab cannot leave it, the layer behind it cannot be reached, and the focus returns to the
  * control that opened it.
  */
+/**
+ * The dialogs standing on the screen right now, deepest last. More than one can be open at once
+ * (a variant's card opens over a product's card), and each of them listens on `document` for
+ * `Escape` and `Tab`. A person answers the deepest one: it owns the Escape key, and only it traps
+ * the Tab key — otherwise the dialog behind would steal the focus out of the one in front.
+ */
+const openDialogs: string[] = []
+
 export function ConfirmDialog({
   title,
+  titleNote,
   hint,
   confirmLabel,
   rejectLabel = strings.order.confirm.reject,
@@ -74,6 +100,7 @@ export function ConfirmDialog({
   form = false,
   wide = false,
   footer,
+  actions,
   onConfirm,
   onClose,
 }: ConfirmDialogProps) {
@@ -82,6 +109,16 @@ export function ConfirmDialog({
   const hintId = `${ids}-hint`
   const errorId = `${ids}-error`
   const panelRef = useRef<HTMLDivElement>(null)
+
+  // This dialog's place in the queue of open ones. `useId` is stable across renders, so the same
+  // instance pushes and removes the same token.
+  useEffect(() => {
+    openDialogs.push(ids)
+    return () => {
+      const at = openDialogs.indexOf(ids)
+      if (at >= 0) openDialogs.splice(at, 1)
+    }
+  }, [ids])
 
   // The focus goes to the panel, not to a button: a screen reader then reads the question
   // before any answer can be triggered, and a destructive button is never pre-focused.
@@ -96,6 +133,9 @@ export function ConfirmDialog({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
+      // Not the deepest dialog on the screen: the question in front of this one owns the key.
+      if (openDialogs[openDialogs.length - 1] !== ids) return
+
       if (event.key === 'Escape') {
         event.stopPropagation()
         onClose()
@@ -131,13 +171,23 @@ export function ConfirmDialog({
 
     document.addEventListener('keydown', onKeyDown, true)
     return () => document.removeEventListener('keydown', onKeyDown, true)
-  }, [onClose])
+  }, [onClose, ids])
 
   const panelBody = (
     <>
-      <h2 id={titleId} className="font-serif text-2xl leading-tight">
-        {title}
-      </h2>
+      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+        {/* Only the title is the dialog's accessible name — see `titleNote`: an identifier standing next
+            to it belongs to the same line, but a dialog called «Заказ 5f0a…» is one nobody can quote
+            back into `getByRole`, and screen readers would read a UUID as the name of the window. */}
+        <h2 id={titleId} className="font-serif text-2xl leading-tight">
+          {title}
+        </h2>
+        {titleNote ? (
+          // `[overflow-wrap:anywhere]` because a UUID has no space in it: on a phone the line has to
+          // break the identifier instead of pushing the panel wider than the screen.
+          <span className="font-mono text-xs text-muted [overflow-wrap:anywhere]">{titleNote}</span>
+        ) : null}
+      </div>
       {hint ? (
         <p id={hintId} className="mt-2 max-w-prose text-sm text-muted">
           {hint}
@@ -153,7 +203,28 @@ export function ConfirmDialog({
   )
 
   const actionsRow = (
-    <div className="mt-6 flex flex-wrap gap-3">
+    // `mt-6` under a question, `mt-4` under a record's footer: the footer already ends with a line of
+    // its own, and the two measures together would be a gap nobody aimed at.
+    //
+    // One line, always (owner request, 2026-12-04: «Раскладка кнопок «Закрыть» и «Отправить» сломана.
+    // После нажатия «Отправить» некорректно смещается расположение кнопок «Отмена» и «Подтвердить».
+    // Посмотри на реализацию карточки Пополнить остаток»). It used to be two lines when a record
+    // carried its own decisions — «Закрыть» alone under «Отправить» — and answering one of those
+    // decisions replaced the whole line with the question's two buttons, so the block changed height
+    // and the button the manager was aiming at moved under the cursor.
+    //
+    // The Replenish card has no such problem because its footer holds two buttons and nothing else.
+    // Here it holds the same two in the same place and, to their left, the record's decisions: the
+    // actions take the space that is left (`flex-1`) and the dialog's own pair stays pinned to the
+    // right edge, so when the actions step out for the question the two buttons that remain do not
+    // slide across the panel. Too many decisions for one line and the row wraps, as the row of a
+    // table does — nothing is stacked into the footer's height by default.
+    <div
+      className={`flex flex-wrap items-center gap-3 ${wide ? 'mt-4' : 'mt-6'} ${
+        actions ? 'justify-end' : ''
+      }`}
+    >
+      {actions ? <div className="flex flex-1 flex-wrap items-center gap-3">{actions}</div> : null}
       {/* `type="button"` always: inside a form this button must never be the implicit submit. */}
       <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
         {rejectLabel}
@@ -203,7 +274,7 @@ export function ConfirmDialog({
             <div className={`-mx-6 min-h-0 flex-1 overflow-y-auto px-6 ${scrollbarSkin}`}>
               {panelBody}
             </div>
-            <div className="-mx-6 shrink-0 border-t border-sand pt-2">
+            <div className="-mx-6 shrink-0 border-t border-sand px-6 pt-3">
               {footer}
               {actionsRow}
             </div>

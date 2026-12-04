@@ -28,6 +28,7 @@ const detail = vi.fn()
 const create = vi.fn()
 const activate = vi.fn()
 const hide = vi.fn()
+const update = vi.fn()
 
 const copy = strings.admin.products
 
@@ -178,12 +179,15 @@ beforeEach(() => {
   create.mockResolvedValue(product({ id: 'p-new', active: false }))
   activate.mockResolvedValue(product({ active: true }))
   hide.mockResolvedValue(undefined)
+  update.mockResolvedValue(product({ name: 'Ирис ночной' }))
 
   api.mockImplementation((path: string, options?: ApiRequestOptions) => {
     if (path === '/api/products' && options?.method === 'POST') return create(path, options)
     if (path === '/api/products') return list(options)
     if (path === '/api/products/p-1/activate') return activate(path, options)
     if (path === '/api/products/p-1' && options?.method === 'DELETE') return hide(path, options)
+    // Before the generic one-product read below: same path, different verb, and the verb is the point.
+    if (path === '/api/products/p-1' && options?.method === 'PUT') return update(path, options)
     // Every one-product read — the row's own, the card's, and the card the create dialog opens for the
     // product it just saved (`p-new`). Anything else is an endpoint this panel does not have.
     if (/^\/api\/products\/[^/]+$/.test(path)) return detail(path, options)
@@ -412,13 +416,23 @@ describe('ProductsPage — hide and activate', () => {
     expect(screen.getByText(copy.notice.hidden)).toBeTruthy()
   })
 
-  /** Activation has no dialog in the document, and it is reversible — a question would cost time. */
-  it('activates without a dialog', async () => {
+  /**
+   * Activation asks the same question hiding asks (owner request, 2026-12-04). It used to fire straight
+   * from the button, and the test said so; what it now has to say is the rule: the sentence is on the
+   * screen and nothing has gone out while it stands, and the request follows the answer.
+   */
+  it('confirms activation the way it confirms hiding', async () => {
     list.mockResolvedValue(firstPage([catalogueRow({ active: false })]))
     renderPage()
     await loaded()
 
     fireEvent.click(button(copy.actions.activate))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(copy.questions.activate)).toBeTruthy()
+    expect(api).not.toHaveBeenCalledWith('/api/products/p-1/activate', expect.anything())
+
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.actions.activate }))
 
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith(
@@ -426,7 +440,6 @@ describe('ProductsPage — hide and activate', () => {
         expect.objectContaining({ method: 'POST' }),
       ),
     )
-    expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByText(copy.notice.activated)).toBeTruthy()
   })
 
@@ -441,6 +454,8 @@ describe('ProductsPage — hide and activate', () => {
     await loaded()
 
     fireEvent.click(button(copy.actions.activate))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.actions.activate }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(strings.errors.conflict.productActivate)
   })
@@ -467,9 +482,122 @@ describe('ProductsPage — the card', () => {
     expect(within(dialog).getByText('Ночной ирис')).toBeTruthy()
     expect(within(dialog).getByText(copy.form.variant.sku)).toBeTruthy()
     expect(within(dialog).getByText('IRIS-30')).toBeTruthy()
-    // One button, and it is «Закрыть»: the card is not a question.
+    // «Закрыть», and the way into the edit form — but none of the row's own decisions: a record that
+    // can be hidden from inside itself is a second way to change the storefront nobody measured.
     expect(within(dialog).getByRole('button', { name: copy.card.close })).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: copy.card.edit })).toBeTruthy()
     expect(within(dialog).queryByRole('button', { name: copy.actions.hide })).toBeNull()
+  })
+
+  it('offers no way into the edit form for a record that does not say which it is', async () => {
+    // `PUT /api/products/{id}` needs the id. The snapshot makes every field optional, so a response
+    // without one is a response the panel must read and must not act on — the same rule that leaves a
+    // row with no `active` without an action button (and, like there, no sentence about why).
+    detail.mockResolvedValue(product({ id: undefined }))
+    renderPage()
+    await loaded()
+
+    fireEvent.click(button(copy.actions.card))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('button', { name: copy.card.close })).toBeTruthy()
+    expect(within(dialog).queryByRole('button', { name: copy.card.edit })).toBeNull()
+    expect(api.mock.calls.some(([, options]) => options?.method === 'PUT')).toBe(false)
+  })
+})
+
+/**
+ * `PUT /api/products/{id}` (owner request, 2026-12-04: «Добавь функционал редактирования товара»). The
+ * assertions are about the wire, because everything else about this screen a manager can see. What
+ * matters is that the body carries the perfume and **not** its volumes — the contract has no variants
+ * in this request, and a volume is written through its own two endpoints — and not `active` either,
+ * which belongs to «Скрыть» and can answer `409`.
+ */
+describe('ProductsPage — editing a product', () => {
+  const editBody = (): Record<string, unknown> => {
+    const call = api.mock.calls.find(
+      ([path, options]) => path === '/api/products/p-1' && options?.method === 'PUT',
+    )
+    return (call?.[1]?.body ?? {}) as Record<string, unknown>
+  }
+
+  /** Card → «Изменить товар»: the way in, from the record the manager is already reading. */
+  async function openEdit(): Promise<HTMLElement> {
+    renderPage()
+    await loaded()
+    fireEvent.click(button(copy.actions.card))
+    const card = await screen.findByRole('dialog')
+    fireEvent.click(within(card).getByRole('button', { name: copy.card.edit }))
+    return screen.findByRole('dialog', { name: copy.form.editTitle })
+  }
+
+  it('opens on the record: the fields already hold what the gateway sent', async () => {
+    const dialog = await openEdit()
+
+    expect(field(copy.form.name)).toHaveValue('Ночной ирис')
+    expect(field(copy.form.brand)).toHaveValue('Zoria')
+    expect(field(copy.form.mainImage)).toHaveValue('https://cdn.example/iris.jpg')
+    // The two families the record carries are ticked, and the other twelve are not.
+    expect(within(dialog).getByRole('checkbox', { name: strings.scents.FLORAL })).toBeChecked()
+    expect(within(dialog).getByRole('checkbox', { name: strings.scents.WOODY })).toBeChecked()
+    expect(within(dialog).getByRole('checkbox', { name: strings.scents.AMBER })).not.toBeChecked()
+  })
+
+  it('sends the perfume and not its volumes', async () => {
+    const dialog = await openEdit()
+
+    fireEvent.input(field(copy.form.name), { target: { value: 'Ирис ночной' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.form.editConfirm }))
+
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+    expect(update.mock.calls[0]?.[0]).toBe('/api/products/p-1')
+    expect(editBody()).toEqual({
+      name: 'Ирис ночной',
+      brand: 'Zoria',
+      gender: 'UNISEX',
+      scentFamilies: ['FLORAL', 'WOODY'],
+      mainImage: 'https://cdn.example/iris.jpg',
+    })
+    expect(editBody()).not.toHaveProperty('variants')
+    expect(editBody()).not.toHaveProperty('active')
+  })
+
+  it('does not offer the volumes for rewriting, and says where they are', async () => {
+    const dialog = await openEdit()
+
+    expect(within(dialog).queryByLabelText(copy.form.variant.sku)).toBeNull()
+    expect(within(dialog).getByText(copy.form.variantsInCard)).toBeTruthy()
+  })
+
+  it('keeps the form and the typed value when the gateway refuses', async () => {
+    update.mockRejectedValueOnce(
+      normalizeError(400, { errors: [{ field: 'name', message: 'Название уже занято' }] }),
+    )
+    const dialog = await openEdit()
+
+    fireEvent.input(field(copy.form.name), { target: { value: 'Два ириса' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.form.editConfirm }))
+
+    await waitFor(() => expect(screen.getByText('Название уже занято')).toBeInTheDocument())
+    expect(screen.getByRole('dialog', { name: copy.form.editTitle })).toBeTruthy()
+    expect(field(copy.form.name)).toHaveValue('Два ириса')
+  })
+
+  it('leaves the card underneath, showing the record it was told about', async () => {
+    const dialog = await openEdit()
+
+    fireEvent.input(field(copy.form.name), { target: { value: 'Ирис ночной' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.form.editConfirm }))
+
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+    // The edit form is gone and the card is what is left on screen, saying what just happened. The
+    // sentence matters as much as the disappearance: without it the manager cannot tell a saved record
+    // from one they only looked at.
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: copy.form.editTitle })).toBeNull(),
+    )
+    const card = screen.getByRole('dialog', { name: 'Ирис ночной' })
+    expect(within(card).getByText(copy.notice.updated)).toBeTruthy()
   })
 })
 
@@ -508,6 +636,45 @@ describe('ProductsPage — creating a product', () => {
     expect(await screen.findByText(copy.form.errors.scentsMin)).toBeTruthy()
   })
 
+  /**
+   * A volume has no use without an article, and writing one by hand across four fields is how typos are
+   * made (owner request, 2026-12-04). The panel writes it — brand, name, volume, in the Latin letters
+   * the contract's `pattern` accepts, so a Cyrillic name arrives transliterated rather than rejected.
+   */
+  it('writes the article from the brand, the name and the volume', async () => {
+    renderPage()
+    await loaded()
+    openCreateDialog()
+    await screen.findByRole('dialog')
+
+    fireEvent.input(field(copy.form.name), { target: { value: 'Ночной ирис' } })
+    fireEvent.input(field(copy.form.brand), { target: { value: 'Zoria' } })
+    expect(variantField(0, 'sku').value).toBe('Zoria_Nochnoy_iris')
+
+    fireEvent.input(variantField(0, 'volume'), { target: { value: '50' } })
+    expect(variantField(0, 'sku').value).toBe('Zoria_Nochnoy_iris_50')
+  })
+
+  /** An article is a warehouse label. Once a character is typed into it, the panel has no right to move. */
+  it('stops generating the article the moment it is written by hand', async () => {
+    renderPage()
+    await loaded()
+    openCreateDialog()
+    await screen.findByRole('dialog')
+
+    fireEvent.input(field(copy.form.name), { target: { value: 'Ирис' } })
+    fireEvent.input(field(copy.form.brand), { target: { value: 'Zoria' } })
+    fireEvent.input(variantField(0, 'volume'), { target: { value: '50' } })
+
+    fireEvent.input(variantField(0, 'sku'), { target: { value: 'IRIS-50' } })
+    fireEvent.input(variantField(0, 'volume'), { target: { value: '30' } })
+    fireEvent.input(field(copy.form.name), { target: { value: 'Ирис ночной' } })
+
+    expect(variantField(0, 'sku').value).toBe('IRIS-50')
+  })
+
+  /** The `pattern` on `sku` is one of the few rules the contract states; typing is not blocked, the
+   * sentence appears under the field and `onSubmit` never runs, so no request leaves. */
   it('refuses a variant whose article is not the contract’s characters', async () => {
     renderPage()
     await loaded()

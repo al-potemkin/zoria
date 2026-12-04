@@ -114,7 +114,20 @@ export function StockDialog({ action, row, filters, onClose, onSaved }: StockDia
           name={isSetOnHand ? 'onHand' : 'quantity'}
           value={value}
           error={shownFieldError ?? undefined}
-          hint={copy[action].limit}
+          // One line, two sentences (owner request, 2026-12-04): while the number is an ordinary
+          // one this is the limit of the field in quiet type; the moment it comes in below what is
+          // on the shelf, the same line in the same size says what the number will do, in red. The
+          // warning used to stand under the form as a block of its own, where nobody had already
+          // looked and the panel moved when it arrived. The second click stays a requirement — it
+          // is a decision, not a line of text.
+          hint={
+            lowering
+              ? copy.setOnHand.reduceHint
+                  .replace('{from}', String(row.onHand))
+                  .replace('{to}', String(entered))
+              : copy[action].limit
+          }
+          hintTone={lowering ? 'danger' : 'muted'}
           onChange={(event) => {
             setValue(event.target.value)
             // A new value is a new attempt: both complaints about the previous one stop applying.
@@ -122,22 +135,6 @@ export function StockDialog({ action, row, filters, onClose, onSaved }: StockDia
             setConfirmedReduction(false)
           }}
         />
-
-        {/* The warning owns a line that is there before it has anything to say — the rule `Input`
-            states for a field, applied to a dialog. It appears the moment a typed number comes in
-            below the current remainder, and a sentence arriving from nothing pushed the two buttons
-            down and with them the whole panel, since the panel is centred (owner request). The
-            height is the one Chromium gives a single `text-sm` line. Only «Сверка остатка» can say
-            this, so only that dialog pays for the line; «Пополнение» gets none. */}
-        {isSetOnHand ? (
-          <p role="status" className="min-h-[1.3125rem] text-sm text-danger">
-            {lowering
-              ? copy.setOnHand.reduceHint
-                  .replace('{from}', String(row.onHand))
-                  .replace('{to}', String(entered))
-              : ''}
-          </p>
-        ) : null}
       </div>
     </ConfirmDialog>
   )

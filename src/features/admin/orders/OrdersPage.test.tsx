@@ -221,27 +221,25 @@ describe('OrdersPage — the list', () => {
   })
 
   /**
-   * The queue button and the dropdown are two controls over one state, which is what this asserts:
-   * the button is a shortcut to `status=RETURN_REQUESTED`, so it must agree with the dropdown in both
-   * directions and pressing it again must be the way out.
+   * «Возврат запрошен» is a status like every other one: chosen in the dropdown, kept in the URL. The
+   * separate queue button that used to sit next to the filter was a second control over the same state
+   * and it is gone (owner request, 2026-12-04) — the copy string is deleted with it, so this test names
+   * the control out loud: a test that looks for it is the cheapest way to make sure a second source of
+   * truth for one filter does not come back.
    */
-  it('treats the returns queue as the same filter the dropdown holds', async () => {
+  it('reaches the returns queue through the status filter and nothing else', async () => {
     renderPage()
     await loaded()
-    const queue = button(copy.filter.returnsQueue)
 
-    fireEvent.click(queue)
+    expect(screen.queryByRole('button', { name: 'Возврат запрошен' })).toBeNull()
+
+    fireEvent.change(screen.getByLabelText(copy.filter.status), {
+      target: { value: 'RETURN_REQUESTED' },
+    })
+
     await waitFor(() =>
       expect(screen.getByTestId('address').textContent).toBe(`${PANEL}?status=RETURN_REQUESTED`),
     )
-    expect(queue.getAttribute('aria-pressed')).toBe('true')
-    expect((screen.getByLabelText(copy.filter.status) as HTMLSelectElement).value).toBe(
-      'RETURN_REQUESTED',
-    )
-
-    fireEvent.click(queue)
-    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe(PANEL))
-    expect(button(copy.filter.returnsQueue).getAttribute('aria-pressed')).toBe('false')
   })
 
   /**

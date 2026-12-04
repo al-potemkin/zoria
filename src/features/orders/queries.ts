@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { cancelOrder, fetchOrder, fetchOrders, requestReturn, simulatePayment } from '@/features/orders/api'
 import { toOrderListView, toOrderView, type OrderView } from '@/features/orders/mappers'
 import { isAwaitingPayment, type OrderAction } from '@/features/orders/order-status'
@@ -18,7 +18,8 @@ import { isAwaitingPayment, type OrderAction } from '@/features/orders/order-sta
 export const orderKeys = {
   all: ['orders'] as const,
   list: () => [...orderKeys.all, 'list'] as const,
-  page: (page: number, size: number) => [...orderKeys.list(), { page, size }] as const,
+  /** The cabinet's «Мои заказы» — the pages of one scroll, kept as separate cache entries. */
+  history: (size: number) => [...orderKeys.list(), { size, infinite: true }] as const,
   detail: () => [...orderKeys.all, 'detail'] as const,
   one: (orderId: string) => [...orderKeys.detail(), orderId] as const,
 }
@@ -90,16 +91,33 @@ export function useOrder(orderId: string) {
 }
 
 /**
- * «Мои заказы» in the cabinet (F9). `page` is 0-based as the gateway wants it; the requirements
- * fix the page size at 20. The list shares `orderKeys.list()` with the order page, so a cancel
- * or a return there is a changed row here without a second request.
+ * «Мои заказы» in the cabinet (F9). The requirements fix the page size at 20. The list shares
+ * `orderKeys.list()` with the order page, so a cancel or a return there is a changed row here without a
+ * second request.
  */
 export const historySize = 20
 
-export function useOrderHistory(page: number) {
-  return useQuery({
-    queryKey: orderKeys.page(page, historySize),
-    queryFn: ({ signal }) => fetchOrders(page, historySize, signal).then(toOrderListView),
+/**
+ * The same history, one page at a time, each page asked for when the customer reaches the bottom of
+ * the list (owner request, 2026-12-04: «убери кнопки Далее/Назад и сделай бесконечную прокрутку»).
+ *
+ * `useInfiniteQuery` rather than a page counter in the component: the pages stay separate cache
+ * entries, so returning to the cabinet does not re-read what is already on screen, and a status
+ * change on any of them is still the one invalidation of `orderKeys.list()` that the order page
+ * writes to. `getNextPageParam` stops at the gateway's `totalPages`, never at a number of ours; a
+ * gateway that answers `null` there has no idea how many pages there are, so nothing further is
+ * promised and the first page is what the customer sees.
+ */
+export function useOrderHistoryPages() {
+  return useInfiniteQuery({
+    queryKey: orderKeys.history(historySize),
+    initialPageParam: 0,
+    queryFn: ({ pageParam, signal }) =>
+      fetchOrders(pageParam, historySize, signal).then(toOrderListView),
+    getNextPageParam: (lastPage) => {
+      const next = lastPage.page + 1
+      return lastPage.totalPages !== null && next < lastPage.totalPages ? next : undefined
+    },
   })
 }
 

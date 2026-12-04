@@ -1,39 +1,61 @@
-import { Link, NavLink } from 'react-router'
+import { Link, NavLink, useLocation } from 'react-router'
 import { buttonClass } from '@/components/ui/button-styles'
 import { panelsForRoles } from '@/features/admin/navigation'
 import { useAuth } from '@/lib/auth/context'
 import { strings } from '@/lib/strings'
 
 /**
- * The role tabs of the management panels (requirements, "Navigation"): one tab per role the token
- * carries, each one a real URL under the cabinet, on the page of every panel. `NavLink` supplies
- * `aria-current`, so the active tab is stated in words and not only by an underline.
+ * The links between the management panels (requirements, "Navigation"): one link per role the token
+ * carries, each one a real URL under the cabinet, on the page of every panel. On a wide screen they
+ * sit on the same line as the panel's own title, right aligned (owner request, 2026-12-04: «Кнопки
+ * «Товары» «Остатки» «Заказы» … на одном уровне с «Товары» с выравниванием по правой стороне» — see
+ * `PanelHeader`); from `md` down, where the site header collapses into a burger, they are rows of
+ * that burger instead — same owner, one day later: «переключатель … спрячь в бургер-меню». Which of
+ * the two is a decision for the page and the header; `variant` is how they pass it down here.
  *
- * One panel means no bar at all (owner request, 2026-12-02: the lone «Склад» on the warehouse page
- * was a button to the page the manager was already standing in). Two roles mean two tabs, and then
- * the bar is the only way between them that does not go back through the cabinet.
+ * The panel being read is not offered (owner request, same pass: «Показывать только 2 кнопки из 3,
+ * потому что третья лишняя»). It is matched by `to`, not by index, because the panels are addressed
+ * by `to` everywhere else: a fourth panel must not mean counting buttons here.
+ *
+ * A customer who types the URL is turned away at the route (`RequireRole`, F10b), which is the one
+ * place a refusal can say so honestly.
  */
-export function ManageTabs() {
+export function ManageTabs({ variant = 'link' }: { variant?: 'link' | 'block' }) {
   const { roles } = useAuth()
+  const { pathname } = useLocation()
   const panels = panelsForRoles(roles)
 
   if (panels.length < 2) return null
 
+  const shown = panels.filter((panel) => panel.to !== pathname)
+
   return (
-    <nav aria-label={strings.admin.tabs.label} className="-mx-2 flex flex-wrap gap-x-2">
-      {panels.map((panel) => (
-        <NavLink
-          key={panel.role}
-          to={panel.to}
-          className={({ isActive }: { isActive: boolean }) =>
-            `inline-flex min-h-11 items-center border-b-2 border-transparent px-2 text-sm transition-colors hover:text-accent ${
-              isActive ? 'border-accent text-ink' : 'text-muted'
-            }`
-          }
-        >
-          {panel.label}
-        </NavLink>
-      ))}
+    <nav
+      aria-label={strings.admin.tabs.label}
+      className={variant === 'block' ? 'flex flex-col items-start gap-3' : 'flex items-center'}
+    >
+      {shown.map((panel) =>
+        variant === 'block' ? (
+          // Inside the burger every row is a block already; the row keeps the type and the 44 px of
+          // the links it stands next to (`Header`'s own `linkClass`) rather than a tab's underline,
+          // which would mean "a section of this page" here.
+          <Link key={panel.to} to={panel.to} className={buttonClass('bare')}>
+            {panel.label}
+          </Link>
+        ) : (
+          <NavLink
+            key={panel.to}
+            to={panel.to}
+            className={({ isActive }: { isActive: boolean }) =>
+              `inline-flex min-h-11 items-center px-3 text-sm uppercase tracking-[0.14em] transition-colors hover:text-ink ${
+                isActive ? 'text-ink' : 'text-muted hover:text-ink'
+              }`
+            }
+          >
+            {panel.label}
+          </NavLink>
+        ),
+      )}
     </nav>
   )
 }

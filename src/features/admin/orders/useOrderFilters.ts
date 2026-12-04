@@ -36,13 +36,5 @@ export function useOrderFilters() {
     [update],
   )
 
-  /** Whether the return queue is on screen — the same state as the status choice, not a second one. */
-  const isReturnsQueue = filters.status === 'RETURN_REQUESTED'
-
-  const toggleReturnsQueue = useCallback(
-    () => update({ status: isReturnsQueue ? undefined : 'RETURN_REQUESTED' }),
-    [isReturnsQueue, update],
-  )
-
-  return { filters, update, setFilter, isReturnsQueue, toggleReturnsQueue }
+  return { filters, update, setFilter }
 }

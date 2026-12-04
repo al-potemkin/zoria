@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { NavLink } from 'react-router'
+import { NavLink, useLocation } from 'react-router'
 import { Menu, User, X } from 'lucide-react'
 import { CartCount } from '@/features/cart/CartCount'
+import { ManageTabs } from '@/features/admin/ManageTabs'
 import { useAuth } from '@/lib/auth/context'
 import { buttonClass } from '@/components/ui/button-styles'
 import { strings } from '@/lib/strings'
@@ -59,6 +60,13 @@ function AccountActions() {
 
 export function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const { pathname } = useLocation()
+  // On a management panel the switcher between the three panels is a row of this burger and not a
+  // line under the page title (owner request, 2026-12-04: «на страницах Orders, Warehouse, Products
+  // переключатель «Товары»/«Остатки»/«Заказы» спрячь в бургер-меню»). One place for a way to leave
+  // a page, and the burger is the only one a phone has; from `md` up the same links sit beside the
+  // title instead (`PanelHeader`). What a person may open and which panel they stand on is
+  // `ManageTabs`' answer, so the header asks nothing of its own.
 
   // Escape closes the mobile menu (the only thing an effect is needed for here).
   useEffect(() => {
@@ -131,6 +139,7 @@ export function Header() {
               <CartCount />
             </NavLink>
             <AccountActions />
+            {pathname.startsWith('/account/manage/') ? <ManageTabs variant="block" /> : null}
           </div>
         </nav>
       </div>

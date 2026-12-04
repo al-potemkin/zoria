@@ -1,4 +1,5 @@
 import type { CatalogItemDto, ProductDto, ProductPageDto } from '@/features/admin/products/api'
+import { emptyProductForm, scentValues, type ProductForm } from '@/features/admin/products/schema'
 
 /**
  * The DTOs of the catalogue stop here (AGENTS.md §5). Two view models, because this panel reads the
@@ -117,5 +118,34 @@ export function toRowDetail(dto: ProductDto | undefined): ProductRowDetail | nul
       : null,
     totalVariants: variants.length,
     updatedAt: text(dto.updatedAt),
+  }
+}
+
+/**
+ * `ProductResponse` → the form, for editing a product that exists (owner request, 2026-12-04).
+ *
+ * Everything the record may leave out arrives as the empty value of its field, because this form works
+ * in strings and an `undefined` in an `<input>` is React's warning about an uncontrolled field. A scent
+ * the contract's enum does not know is dropped rather than offered as a ticked box the manager cannot
+ * untick and the gateway would refuse.
+ *
+ * The variant rows are the form's own starting row and **not** the record's volumes: the contract's `PUT`
+ * has no variants and the form does not render them while editing, so `emptyProductForm()`'s row is
+ * reused rather than a second definition of "nothing typed yet" being written here.
+ */
+export function toFormValues(product: ProductDto): ProductForm {
+  return {
+    name: text(product.name) ?? '',
+    brand: text(product.brand) ?? '',
+    description: text(product.description) ?? '',
+    // Not every record carries a gender; `UNISEX` is the form's own starting value, so an absent one
+    // does not become a blank `<select>` nobody chose.
+    gender: product.gender ?? 'UNISEX',
+    scents: (Array.isArray(product.scentFamilies) ? product.scentFamilies : []).filter((scent) =>
+      scentValues.includes(scent as (typeof scentValues)[number]),
+    ),
+    mainImage: text(product.mainImage) ?? '',
+    gallery: (Array.isArray(product.gallery) ? product.gallery : []).map((value) => ({ value })),
+    variants: emptyProductForm().variants,
   }
 }

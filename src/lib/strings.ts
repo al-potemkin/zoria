@@ -344,10 +344,10 @@ export const strings = {
     placedOn: 'Оформлен',
     /** Row of the history list: «6 500 ₴» is what closes the line, the link is the whole row. */
     openOrder: 'Открыть заказ',
-    pagination: 'Постраничная навигация по заказам',
-    page: 'Страница {current} из {total}',
-    prevPage: 'Назад',
-    nextPage: 'Вперёд',
+    /** The end of what has been read, standing in for the buttons that used to be here: the rest of
+        the history arrives by itself when the customer reaches this line (owner request,
+        2026-12-04). It says what is happening rather than what to do about it. */
+    historyMore: 'Прокрутите ниже — загрузим ещё заказы.',
   },
 
   /**
@@ -389,8 +389,9 @@ export const strings = {
       title: 'Склад',
       filter: {
         productId: 'Код товара',
-        /** Stands inside the field as the placeholder (owner request), not under it. */
-        productIdHint: 'UUID товара из каталога',
+        /** Stands inside the field as the placeholder (owner request, 2026-12-04): it says ID, not
+         *  UUID — the manager does not care which flavour of identifier the contract calls it. */
+        productIdHint: 'ID товара из каталога',
         apply: 'Показать',
         clear: 'Сбросить фильтр',
       },
@@ -425,10 +426,15 @@ export const strings = {
         title: 'Сверка остатка',
         hint: 'Заменит текущее количество — так считают результат инвентаризации.',
         field: 'Новый остаток',
+        /**
+         * Two sentences share one place and one line of the layout: the limit while the number is
+         * normal, the reduction in red the moment the new amount is smaller (owner request,
+         * 2026-12-04: the warning stood under the form as a block of its own, and jumped the page).
+         * The second confirmation stays — that one is a click, not a line of text.
+         */
         limit: 'Целое от 0 до 10 000 000',
-        confirm: 'Сохранить',
-        /** Reductions are confirmed inside the same dialog (requirements, "Stock Panel"). */
         reduceHint: 'Остаток уменьшится: было {from}, станет {to}.',
+        confirm: 'Сохранить',
         reduceConfirm: 'Подтвердить уменьшение',
       },
       notice: { saved: 'Остаток обновлён' },
@@ -447,8 +453,6 @@ export const strings = {
         status: 'Статус',
         /** The choice that means no filter at all; the URL stays clean when it is picked. */
         all: 'Все',
-        /** Not a filter of its own: it is `status=RETURN_REQUESTED`, said in one click. */
-        returnsQueue: 'Возврат запрошен',
       },
       columns: {
         id: 'Номер заказа',
@@ -462,7 +466,8 @@ export const strings = {
       actions: {
         /** The way into the order from the list; the actions themselves live in the card. */
         details: 'Подробнее',
-        ship: 'Отметить отправленным',
+        /** One word (owner request, 2026-12-04): the dialog under it already says what happens. */
+        ship: 'Отправить',
         confirmReturn: 'Подтвердить возврат',
         rejectReturn: 'Отклонить возврат',
         /** The primary button of the question stage: the manager is not naming the action again, they are agreeing to it. */
@@ -480,7 +485,10 @@ export const strings = {
         rejectReturn: 'Запрос на возврат будет отклонён. Решение окончательное: заказ останется без возврата.',
       },
       details: {
-        title: 'Заказ {id}',
+        /** The number of the order stands next to this word in a font of its own (see `titleNote`
+         *  of `ConfirmDialog`): a UUID set in serif at 28px reads like a headline nobody can spell
+         *  back over the phone. */
+        title: 'Заказ',
         loading: 'Читаем заказ…',
         /** A UUID nobody reads out loud; it is here for a support conversation, not for skimming. */
         buyer: 'Покупатель',
@@ -550,20 +558,27 @@ export const strings = {
         actions: 'Действия',
       },
       actions: {
-        /** No dialog for this one — the requirements say activation needs none, and it is reversible. */
+        /** Activation now asks the same question «Скрыть» asks (owner request, 2026-12-04): both
+         *  buttons change what the storefront sees, so both are confirmed in the same way. */
         activate: 'Активировать',
         hide: 'Скрыть',
         /** The read-only record behind a row: the variants, the description, the date. */
         card: 'Карточка',
+        /** Opens the card of one variant: its price and flag are the only writable thing about it. */
+        editVariant: 'Изменить',
       },
       /** Soft delete, in the document's own words: nothing is destroyed, activation gives it back. */
       questions: {
         hide: 'Товар пропадёт с витрины. Вернуть можно активацией.',
+        activate: 'Товар снова появится с витрины. Убрать можно кнопкой «Скрыть».',
       },
       notice: {
         activated: 'Товар активирован',
         hidden: 'Товар скрыт с витрины',
         created: 'Товар создан',
+        /** `PUT` answered `200`: the fields of this perfume are what the manager just wrote (owner
+         *  request, 2026-12-04). The card says it, because the card is what stays on the screen. */
+        updated: 'Изменения сохранены',
         /**
          * Shown after `201` **only when the answer says `active: false`** (the document promises a
          * new product is hidden; the contract never states what `active` is on creation, so the
@@ -593,10 +608,21 @@ export const strings = {
          * nobody was asked to decide about is the wrong word in the manager's way out.
          */
         close: 'Закрыть',
+        /** The way into `PUT /api/products/{id}`. Not the bare «Изменить» the variant rows use: this
+         *  window holds one button per volume and every one of them changes something, so the word for
+         *  changing the *perfume* has to stand out of them — on screen, and when it is read aloud. */
+        edit: 'Изменить товар',
       },
 
       form: {
         title: 'Новый товар',
+        /** The same form opened on a product that exists (owner request, 2026-12-04). One word of
+         *  difference in the heading is enough: the fields, the order and the limits are the same, and
+         *  pretending otherwise would invite two forms to disagree. */
+        editTitle: 'Редактировать товар',
+        /** The create button says what appears from this form; this one says what ends it. Two
+         *  words, and a test that looks for the wrong one is a bug in the test, not in the form. */
+        editConfirm: 'Сохранить',
         name: 'Название',
         brand: 'Бренд',
         description: 'Описание',
@@ -609,7 +635,9 @@ export const strings = {
         gender: 'Пол',
         scents: 'Тип аромата',
         mainImage: 'Основное фото',
-        /** A link, not a file: the storefront renders the URL the API gives it (AGENTS.md §5). */
+        /** A link, not a file: the storefront renders the URL the API gives it (AGENTS.md §5). How
+         *  long a URL may be is not said to the manager (owner request, 2026-12-04): a link is
+         *  either accepted or named by the error the server sends back. */
         linkHint: 'Ссылка (URL)',
         /** A broken preview warns; it never blocks the save (requirements, "Product form"). */
         imageWarning: 'Фото не загрузилось. Сохранить можно, товар будет без картинки.',
@@ -621,10 +649,46 @@ export const strings = {
         remove: 'Убрать',
         variants: 'Варианты',
         variantsAdd: 'Добавить вариант',
-        /** Why the two fields are untouchable once saved — the contract says so, not the UI. */
-        variantsHint: 'Артикул и объём нельзя изменить после создания.',
+        /** Stands where the variant rows stand in the edit form (owner request, 2026-12-04): this
+         *  request carries no variants, and a manager who looks for the volumes must be told where
+         *  they are rather than left to wonder whether the form lost them. */
+        variantsInCard: 'Объёмы, цены и доступность меняются в карточке товара.',
+        /** Says what a generated article is made of, and keeps the contract's rule on the same line:
+         *  an article and a volume are not editable once the variant exists. */
+        variantsHint: 'Артикул создаётся из бренда, названия и объёма. После создания он не меняется.',
         priceHint: 'Цена применится только к новым заказам.',
         variant: { sku: 'Артикул', volume: 'Объём, мл', price: 'Цена, ₴', active: 'Активен' },
+        /**
+         * The card of one variant, opened by «Изменить» in the product card (owner request,
+         * 2026-12-04: variant updates). Only the price and the flag are writable — the contract has
+         * no other word — so the article and the volume are shown and not sent. The last sentence is
+         * the rule of the requirements: switching off the last active variant hides the product, and
+         * the dialog has to warn before anything goes out.
+         */
+        variantEdit: {
+          title: 'Изменить вариант',
+          hint: 'Цена применится только к новым заказам.',
+          confirm: 'Сохранить',
+          lastActive: 'Это последний активный вариант: с этим решением товар уйдёт с витрины.',
+          /** The contract has no operation that moves a volume: the article of a variant *is* the key
+           *  its warehouse stock hangs on. So the dialog says what it cannot do and names the way that
+           *  can (owner request, 2026-12-04). */
+          volumeHint: 'Объём изменить нельзя: добавьте новый вариант с другим объёмом.',
+        },
+        /**
+         * A variant added to a product that already exists. Its article arrives generated from the
+         * brand, the name and the volume, exactly as in the create form. The sentence under the
+         * fields is a business rule: a new variant has no stock yet, and its row on the warehouse
+         * arrives with a delay.
+         */
+        variantAdd: {
+          title: 'Новый вариант',
+          confirm: 'Добавить',
+          /** Said above the box rather than in a tooltip: whether to trust the generated article is a
+           *  decision the manager makes here, not after the button. */
+          skuHint: 'Создаётся из бренда, названия и объёма. Можно переписать.',
+          stockHint: 'Остаток появится на складе с задержкой: сначала вариант будет «Нет в наличии».',
+        },
         /**
          * Accessible names of the row controls. An icon button's accessible name is all a keyboard user
          * hears when it is reached, so «Выше» alone is not enough — it has to say what moves.

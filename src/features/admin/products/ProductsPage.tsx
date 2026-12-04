@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
+import { useQuery } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
-import { ManageTabs } from '@/features/admin/ManageTabs'
+import { PanelHeader } from '@/features/admin/PanelHeader'
 import { AdminPager } from '@/features/admin/AdminPager'
 import {
   noLastRowRuleClass,
@@ -17,13 +19,14 @@ import {
 import { PAGE_SIZES } from '@/features/admin/products/filters'
 import { useProductFilters } from '@/features/admin/products/useProductFilters'
 import {
+  productDetailOptions,
   useProductActivate,
   useProductHide,
   useProductRowDetail,
   useProductsTable,
 } from '@/features/admin/products/queries'
 import { ProductCardDialog } from '@/features/admin/products/ProductCardDialog'
-import { ProductCreateDialog } from '@/features/admin/products/ProductForm'
+import { ProductFormDialog } from '@/features/admin/products/ProductForm'
 import type { ProductRow, ProductRowDetail } from '@/features/admin/products/mappers'
 import type { ProductDto } from '@/features/admin/products/api'
 import { Button } from '@/components/ui/Button'
@@ -70,6 +73,13 @@ export function ProductsPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [confirmHide, setConfirmHide] = useState<ProductRow | null>(null)
   /**
+   * Activation asks the same question hiding does (owner request, 2026-12-04). Both buttons change what
+   * the storefront sees, so both are answered before they are clicked — and «Активировать» can fail with
+   * the documented `409` («no active variants»), which a button that fires the moment it is pressed
+   * would report only after the fact.
+   */
+  const [confirmActivate, setConfirmActivate] = useState<ProductRow | null>(null)
+  /**
    * Which record window is open, and the one sentence it may owe its visitor. `hint` is not decoration:
    * the requirements say the card of a freshly created product **opens with** «Товар скрыт. Пополните
    * остатки и активируйте», so the fact arrives where the manager is already looking rather than in a bar
@@ -77,6 +87,14 @@ export function ProductsPage() {
    */
   const [card, setCard] = useState<{ id: string; hint: string | null } | null>(null)
   const [creating, setCreating] = useState(false)
+  /** The product whose edit form is open (`PUT /api/products/{id}`), next to the card it was opened
+   *  from — the card stays underneath, and when the save lands the cache it reads is already the answer,
+   *  so the card is the new record by the time this form closes. */
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const editing = useQuery({
+    ...productDetailOptions(editingId ?? ''),
+    enabled: editingId !== null,
+  })
 
   // `variables` is the id that was passed to `mutate`, so the row that asked is the row that waits —
   // and only one of the two mutations is ever in flight, because a row offers one of them.
@@ -89,25 +107,20 @@ export function ProductsPage() {
   const showError = table.error ? toAppError(table.error) : null
   const { view } = table
   const isEmpty = !table.isPending && !showError && view.rows.length === 0
-  const hasPager = view.totalPages !== null && view.totalPages > 1
-
   return (
-    <Page wide>
-      <ManageTabs />
-
-      <div className="mt-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-sand pb-2 first:mt-0">
-        <h1 className="text-3xl">{copy.title}</h1>
-        {/* Requirements, "Navigation": a product manager reaches creation from this panel, not by
-            guessing a URL. The route and the endpoint are the guard, not the button — hiding it from
-            somebody with the role would only be a secret. */}
-        <Button type="button" onClick={() => setCreating(true)}>
-          {copy.add}
-        </Button>
-      </div>
+    // See `AppLayout` and the orders panel: a page that grows is what lets the pager of a short
+    // table sit above the footer instead of under the last row.
+    <Page wide className="flex grow flex-col">
+      {/* «Добавить товар» is not on this line: a header of controls 44 px tall pushed the rule
+          under the button instead of under the title, so it lives in the toolbar now, at the level of
+          «Строк на странице». The title itself shares its line with the other two panels and the way
+          to the account (see `PanelHeader`). */}
+      <PanelHeader title={copy.title} />
 
       <Toolbar
         size={filters.size}
         isFetching={table.isFetching}
+        onCreate={() => setCreating(true)}
         onSize={(size) => update({ size })}
         onRefresh={table.refetch}
       />
@@ -131,14 +144,8 @@ export function ProductsPage() {
           busyId={busyId ?? null}
           errorId={actionErrorId ?? null}
           actionErrorMessage={actionError ? toAppError(actionError).message : null}
-          // The pager opens with a `border-t` of its own: the last row must not add a second one.
-          followedByPager={hasPager}
           onOpenCard={(productId) => setCard({ id: productId, hint: null })}
-          onShow={(product) =>
-            activate.mutate(product.id, {
-              onSuccess: () => setNotice(copy.notice.activated),
-            })
-          }
+          onActivate={(product) => setConfirmActivate(product)}
           onHide={setConfirmHide}
         />
       ) : null}
@@ -157,11 +164,31 @@ export function ProductsPage() {
       {/* The condition is written again rather than read from `hasPager` so TypeScript keeps the
           `number` it needs: `totalPages` is `null` until the gateway says how many pages there are. */}
       {view.totalPages !== null && view.totalPages > 1 ? (
-        <AdminPager
-          page={filters.page}
-          totalPages={view.totalPages}
-          isFetching={table.isFetching}
-          onChange={(page) => update({ page })}
+        <div className="mt-auto pt-8">
+          <AdminPager
+            page={filters.page}
+            totalPages={view.totalPages}
+            isFetching={table.isFetching}
+            onChange={(page) => update({ page })}
+          />
+        </div>
+      ) : null}
+
+      {confirmActivate ? (
+        <ConfirmDialog
+          onClose={() => setConfirmActivate(null)}
+          title={copy.actions.activate}
+          hint={copy.questions.activate}
+          confirmLabel={copy.actions.activate}
+          busy={activate.isPending}
+          onConfirm={() =>
+            activate.mutate(confirmActivate.id, {
+              onSuccess: () => {
+                setConfirmActivate(null)
+                setNotice(copy.notice.activated)
+              },
+            })
+          }
         />
       ) : null}
 
@@ -186,12 +213,36 @@ export function ProductsPage() {
         />
       ) : null}
 
-      {card ? <ProductCardDialog productId={card.id} hint={card.hint} onClose={() => setCard(null)} /> : null}
+      {card ? (
+        <ProductCardDialog
+          productId={card.id}
+          hint={card.hint}
+          onEdit={setEditingId}
+          onClose={() => setCard(null)}
+        />
+      ) : null}
+
+      {/* The record is asked for by the same cached read the card uses, so opening this form is not a
+          second request — and the form mounts only once the fields are known, because a form of empty
+          inputs over a product that exists would be a way to delete a description by looking at it. */}
+      {editingId && editing.data ? (
+        <ProductFormDialog
+          product={editing.data}
+          onClose={() => setEditingId(null)}
+          onSaved={(saved) => {
+            setEditingId(null)
+            // The card underneath is already showing the saved record; the sentence is what tells the
+            // manager that what they see is the answer and not what they left.
+            if (saved.id) setCard({ id: saved.id, hint: copy.notice.updated })
+            else setNotice(copy.notice.updated)
+          }}
+        />
+      ) : null}
 
       {creating ? (
-        <ProductCreateDialog
+        <ProductFormDialog
           onClose={() => setCreating(false)}
-          onCreated={(product) => {
+          onSaved={(product) => {
             setCreating(false)
             // The `201` body is the only thing that decides which sentence is said — the contract never
             // states what `active` is on creation, so the panel does not either.
@@ -228,38 +279,60 @@ function createdNotice(product: ProductDto): string {
  * gateway nothing to filter this list by (requirements, "Products Panel": no «active / hidden» filter),
  * so the toolbar carries the page size and the one control that is always honest.
  */
+/**
+ * The controls above the table: the way into creation, the number of rows, «Обновить». There is no
+ * filter here by decision: the panel's contract gives the gateway nothing to filter this list by
+ * (requirements, "Products Panel": no «active / hidden» filter).
+ *
+ * `items-end` and the right-hand group are the warehouse toolbar's own arithmetic (owner request,
+ * 2026-12-04): every control here is a labelled box of one height, so the bottoms are the line they
+ * share, and the two tools that work on the *list* — the page size and the reload — sit together on
+ * the right where the warehouse panel keeps them. Creation is the odd one out: it is not a tool over
+ * the list but a way out of it, so it stays at the head of the row.
+ */
 function Toolbar({
   size,
   isFetching,
+  onCreate,
   onSize,
   onRefresh,
 }: {
   size: number
   isFetching: boolean
+  onCreate: () => void
   onSize: (size: number) => void
   onRefresh: () => void
 }) {
   return (
     <div className="mt-6 flex flex-wrap items-end gap-x-4 gap-y-3">
-      <Select
-        label={strings.admin.table.size}
-        value={String(size)}
-        onChange={(event) => onSize(Number(event.target.value))}
-        className="w-auto"
-      >
-        {PAGE_SIZES.map((value) => (
-          <option key={value} value={String(value)}>
-            {value}
-          </option>
-        ))}
-      </Select>
-
-      {/* Deliberately level with the table and not above it: its number is true the moment it is
-          clicked, while the page is a summary of a service that changes on its own. */}
-      <Button variant="secondary" className="px-4" onClick={onRefresh} disabled={isFetching}>
-        <RefreshCw size={15} className="mr-2" aria-hidden="true" />
-        {strings.admin.refresh}
+      {/* Requirements, "Navigation": a product manager reaches creation from this panel, not by
+          guessing a URL. The route and the endpoint are the guard, not the button — hiding it from
+          somebody with the role would only be a secret. */}
+      <Button type="button" onClick={onCreate}>
+        {copy.add}
       </Button>
+
+      <div className="ml-auto flex flex-wrap items-end gap-x-4 gap-y-3">
+        <Select
+          label={strings.admin.table.size}
+          value={String(size)}
+          onChange={(event) => onSize(Number(event.target.value))}
+          className="w-auto"
+        >
+          {PAGE_SIZES.map((value) => (
+            <option key={value} value={String(value)}>
+              {value}
+            </option>
+          ))}
+        </Select>
+
+        {/* Deliberately level with the table and not above it: its number is true the moment it is
+            clicked, while the page is a summary of a service that changes on its own. */}
+        <Button variant="secondary" className="px-4" onClick={onRefresh} disabled={isFetching}>
+          <RefreshCw size={15} className="mr-2" aria-hidden="true" />
+          {strings.admin.refresh}
+        </Button>
+      </div>
     </div>
   )
 }
@@ -282,8 +355,11 @@ const columns = [
   { label: copy.columns.brand, width: 'w-[144px]' },
   { label: copy.columns.gender, width: 'w-[112px]' },
   { label: copy.columns.status, width: 'w-[128px]' },
-  /** The count and its word are read as one thing, so the header sits where the digits sit. */
-  { label: copy.columns.variants, width: 'w-[136px]', align: 'right' },
+  /** The count and its word are read as one thing, so the header sits where the digits sit.
+   *  Right-aligned no longer (owner request, 2026-12-04): the cell holds a sentence, «3 из 5
+   *  активных», and a sentence hanging off the right edge of its column is prose asked to behave
+   *  like a number. The money of the orders panel keeps its alignment for the opposite reason. */
+  { label: copy.columns.variants, width: 'w-[136px]' },
   { label: copy.columns.updated, width: 'w-[152px]' },
   { label: copy.columns.actions, width: 'w-[224px]' },
 ] as const
@@ -298,18 +374,16 @@ function ProductsTable({
   busyId,
   errorId,
   actionErrorMessage,
-  followedByPager,
   onOpenCard,
-  onShow,
+  onActivate,
   onHide,
 }: {
   rows: ProductRow[]
   busyId: string | null
   errorId: string | null
   actionErrorMessage: string | null
-  followedByPager: boolean
   onOpenCard: (productId: string) => void
-  onShow: (product: ProductRow) => void
+  onActivate: (product: ProductRow) => void
   onHide: (product: ProductRow) => void
 }) {
   return (
@@ -321,9 +395,10 @@ function ProductsTable({
       // 375 px screen are otherwise only ever mouse territory.
       tabIndex={0}
     >
-      {/* `noLastRowRuleClass`, and only when the pager follows: the pager opens with a `border-t` of
-          its own, and the row's `border-b` four pixels under it reads as a mistake, not as a rhythm. */}
-      <table className={`${productsTableClass} ${followedByPager ? noLastRowRuleClass : ''}`}>
+      {/* Never a rule under the final row: where the pager follows it draws its own `border-t`, and
+          where it does not, a line under the last row reads as a row cut off (owner request,
+          2026-12-04, as in the two other panels). */}
+      <table className={`${productsTableClass} ${noLastRowRuleClass}`}>
         <colgroup>
           {columns.map((column) => (
             // The label is the key: two columns could share a measure, and a measure is not a name.
@@ -333,11 +408,7 @@ function ProductsTable({
         <thead>
           <tr>
             {columns.map((column) => (
-              <th
-                key={column.label}
-                scope="col"
-                className={`${thClass} ${'align' in column && column.align === 'right' ? 'text-right' : ''}`}
-              >
+              <th key={column.label} scope="col" className={thClass}>
                 {'srOnly' in column && column.srOnly ? (
                   <span className="sr-only">{column.label}</span>
                 ) : (
@@ -355,7 +426,7 @@ function ProductsTable({
               isBusy={busyId === product.id}
               actionError={errorId === product.id ? actionErrorMessage : null}
               onOpenCard={onOpenCard}
-              onShow={onShow}
+              onActivate={onActivate}
               onHide={onHide}
             />
           ))}
@@ -375,14 +446,14 @@ function ProductRowView({
   isBusy,
   actionError,
   onOpenCard,
-  onShow,
+  onActivate,
   onHide,
 }: {
   product: ProductRow
   isBusy: boolean
   actionError: string | null
   onOpenCard: (productId: string) => void
-  onShow: (product: ProductRow) => void
+  onActivate: (product: ProductRow) => void
   onHide: (product: ProductRow) => void
 }) {
   const detail = useProductRowDetail(product.id)
@@ -405,16 +476,17 @@ function ProductRowView({
           <ProductImage src={product.mainImage} alt="" ratio="square" className="w-10" />
         </td>
         <td className={tdNameClass}>
-          {/* The name is the same control as «Карточка»: one target, one meaning. Without a name there
-              is nothing to open a card by, so it is the em dash and not a button. */}
+          {/* The name takes the manager to the perfume itself (owner request, 2026-12-04: the name
+              and «Карточка» were two names for one button, and the wrong one was the bigger target).
+              So the name is a link to the product page — the same destination the warehouse row's name
+              already has — and the card is opened by the one control called «Карточка». */}
           {product.name ? (
-            <button
-              type="button"
-              onClick={() => onOpenCard(product.id)}
-              className="text-left underline-offset-4 hover:underline focus-visible:underline"
+            <Link
+              to={`/products/${encodeURIComponent(product.id)}`}
+              className="line-clamp-2 transition-colors hover:text-accent hover:underline motion-reduce:transition-none"
             >
               {product.name}
-            </button>
+            </Link>
           ) : (
             strings.admin.table.notSpecified
           )}
@@ -439,19 +511,38 @@ function ProductRowView({
         <td className={tdNumberClass}>
           {detail?.updatedAt ? formatDateTime(detail.updatedAt) : strings.admin.table.notSpecified}
         </td>
-        <td className={`${tdClass} ${tdActionsClass}`}>
-          <div className="flex gap-2">
-            <Button variant="ghost" className="px-3" onClick={() => onOpenCard(product.id)}>
+        <td className={tdActionsClass}>
+          {/* The warehouse panel's buttons (owner request, 2026-12-04): every row action of every panel
+              is the same bordered box of the same height, so the eye finds them in the same place and
+              with the same weight on all three pages. `!` on `min-h-9` because of the rule
+              `button-styles.ts` warns about — Tailwind writes `min-h-9` *before* `min-h-11`, so the
+              variant's 44 px would win and the compaction would be invisible. */}
+          <div className="flex gap-2 whitespace-nowrap">
+            <Button
+              variant="secondary"
+              className="min-h-9! px-3 text-sm pointer-coarse:min-h-11!"
+              onClick={() => onOpenCard(product.id)}
+            >
               {/* The card of a perfume is the record the row only summarises. */}
               {copy.actions.card}
             </Button>
             {product.active === false ? (
-              <Button variant="ghost" className="px-3" onClick={() => onShow(product)} disabled={isBusy}>
+              <Button
+                variant="secondary"
+                className="min-h-9! px-3 text-sm pointer-coarse:min-h-11!"
+                onClick={() => onActivate(product)}
+                disabled={isBusy}
+              >
                 {copy.actions.activate}
               </Button>
             ) : null}
             {product.active === true ? (
-              <Button variant="ghost" className="px-3" onClick={() => onHide(product)} disabled={isBusy}>
+              <Button
+                variant="secondary"
+                className="min-h-9! px-3 text-sm pointer-coarse:min-h-11!"
+                onClick={() => onHide(product)}
+                disabled={isBusy}
+              >
                 {copy.actions.hide}
               </Button>
             ) : null}

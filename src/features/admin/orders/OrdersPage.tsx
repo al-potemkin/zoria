@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { RefreshCw } from 'lucide-react'
-import { ManageTabs } from '@/features/admin/ManageTabs'
+import { PanelHeader } from '@/features/admin/PanelHeader'
 import { AdminPager } from '@/features/admin/AdminPager'
 import {
   noLastRowRuleClass,
@@ -39,15 +39,15 @@ const copy = strings.admin.orders
  * not: an editor. The contents, the prices and the address of an order are not editable here or
  * anywhere, and the panel does not pretend otherwise: there is no «Изменить», no field, no form.
  *
- * The status filter and the return queue are the same piece of state kept in the URL, so a link to
- * `?status=RETURN_REQUESTED` opens the queue in a second tab and the back button walks the manager
- * out of a filter they walked into.
+ * The status filter is kept in the URL, so a link to `?status=RETURN_REQUESTED` opens the queue of
+ * return requests in a second tab and the back button walks the manager out of a filter they walked
+ * into.
  *
  * `wide`: six columns of money and dates are read across the screen, not in the measure of a
  * paragraph — the same measure the warehouse panel uses.
  */
 export function OrdersPage() {
-  const { filters, update, setFilter, isReturnsQueue, toggleReturnsQueue } = useOrderFilters()
+  const { filters, update, setFilter } = useOrderFilters()
   const table = useOrdersTable(filters)
   const [card, setCard] = useState<{ id: string; action: ManagerOrderAction | null } | null>(null)
 
@@ -56,21 +56,19 @@ export function OrdersPage() {
   const isEmpty = !table.isPending && !showError && view.rows.length === 0
 
   return (
-    <Page wide>
-      <ManageTabs />
-
-      {/* `mt-6` is the gap under the tab bar; with one panel there is no bar (see `ManageTabs`) and
-          the title is the page's first element, so the gap is not paid for. */}
-      <h1 className="mt-6 border-b border-sand pb-2 text-3xl first:mt-0">{copy.title}</h1>
+    // `flex grow flex-col` is what puts the pager above the footer when the table does not fill the
+    // screen (owner request, 2026-12-04; measured in `AppLayout`).
+    <Page wide className="flex grow flex-col">
+      {/* The title, and to its right the other two panels and the way to the account (owner request,
+          2026-12-04: «на одном уровне с «Товары» с выравниванием по правой стороне»). */}
+      <PanelHeader title={copy.title} />
 
       <Toolbar
         size={filters.size}
         status={filters.status}
-        isReturnsQueue={isReturnsQueue}
         isFetching={table.isFetching}
         onSize={(size) => update({ size })}
         onStatus={setFilter}
-        onQueue={toggleReturnsQueue}
         onRefresh={table.refetch}
       />
 
@@ -90,8 +88,6 @@ export function OrdersPage() {
           // The order whose card is open is muted: it says which order the dialog on screen belongs
           // to, and its buttons are one request too many while the card is deciding.
           busyId={card?.id ?? null}
-          // The pager opens with a `border-t` of its own: the last row must not add a second one.
-          followedByPager={view.totalPages !== null && view.totalPages > 1}
           onOpen={(id) => setCard({ id, action: null })}
           onAction={(action, id) => setCard({ id, action })}
         />
@@ -99,13 +95,18 @@ export function OrdersPage() {
 
       {isEmpty ? <p className="mt-8 text-muted">{strings.admin.table.empty}</p> : null}
 
+      {/* `mt-auto` puts the pager at the bottom of the screen while the page is not full and does
+          nothing when it is: an auto margin has no free space to take. `pt-8` is the gap the pager
+          used to carry itself. */}
       {view.rows.length > 0 && view.totalPages !== null && view.totalPages > 1 ? (
-        <AdminPager
-          page={filters.page}
-          totalPages={view.totalPages}
-          isFetching={table.isFetching}
-          onChange={(page) => update({ page })}
-        />
+        <div className="mt-auto pt-8">
+          <AdminPager
+            page={filters.page}
+            totalPages={view.totalPages}
+            isFetching={table.isFetching}
+            onChange={(page) => update({ page })}
+          />
+        </div>
       ) : null}
 
       {card ? (
@@ -124,13 +125,13 @@ export function OrdersPage() {
 }
 
 /**
- * The tools above the table: the status the list is filtered by, the queue of return requests in one
- * click, the number of rows, «Обновить».
+ * The tools above the table: the status the list is filtered by, then — on the right, where the two
+ * tools that work on the *list* sit in every panel — the number of rows and «Обновить».
  *
- * The dropdown and the queue button are two controls over one state (`status`), which is why the
- * button is `aria-pressed`: a manager who picked «Возврат запрошен» in the dropdown sees the button
- * pressed too, and a manager who pressed the button sees the dropdown say the same. Two sources of
- * truth for one filter is how a panel ends up showing a queue and a filter that disagree.
+ * There is deliberately no «Возврат запрошен» button (owner request, 2026-12-04): it was a second
+ * control over the state the dropdown already holds, and a queue of eight statuses that can also be
+ * reached by one click is a button whose only job was to disagree with the dropdown about which one is
+ * showing. The queue is a status, and it is chosen where every status is chosen.
  *
  * `items-end` aligns the boxes by their bottoms — the same rule the warehouse toolbar learned: every
  * control here is a labelled box of one height, so the bottoms are the line they share.
@@ -138,20 +139,16 @@ export function OrdersPage() {
 function Toolbar({
   size,
   status,
-  isReturnsQueue,
   isFetching,
   onSize,
   onStatus,
-  onQueue,
   onRefresh,
 }: {
   size: number
   status: string | undefined
-  isReturnsQueue: boolean
   isFetching: boolean
   onSize: (size: number) => void
   onStatus: (status: (typeof orderStatusValues)[number] | undefined) => void
-  onQueue: () => void
   onRefresh: () => void
 }) {
   return (
@@ -175,32 +172,25 @@ function Toolbar({
         ))}
       </Select>
 
-      <Button
-        variant={isReturnsQueue ? 'primary' : 'secondary'}
-        className="px-4"
-        aria-pressed={isReturnsQueue}
-        onClick={onQueue}
-      >
-        {copy.filter.returnsQueue}
-      </Button>
+      <div className="ml-auto flex flex-wrap items-end gap-x-4 gap-y-3">
+        <Select
+          label={strings.admin.table.size}
+          value={String(size)}
+          onChange={(event) => onSize(Number(event.target.value))}
+          className="w-auto"
+        >
+          {PAGE_SIZES.map((value) => (
+            <option key={value} value={String(value)}>
+              {value}
+            </option>
+          ))}
+        </Select>
 
-      <Select
-        label={strings.admin.table.size}
-        value={String(size)}
-        onChange={(event) => onSize(Number(event.target.value))}
-        className="w-auto"
-      >
-        {PAGE_SIZES.map((value) => (
-          <option key={value} value={String(value)}>
-            {value}
-          </option>
-        ))}
-      </Select>
-
-      <Button variant="secondary" className="px-4" onClick={onRefresh} disabled={isFetching}>
-        <RefreshCw size={15} className="mr-2" aria-hidden="true" />
-        {strings.admin.refresh}
-      </Button>
+        <Button variant="secondary" className="px-4" onClick={onRefresh} disabled={isFetching}>
+          <RefreshCw size={15} className="mr-2" aria-hidden="true" />
+          {strings.admin.refresh}
+        </Button>
+      </div>
     </div>
   )
 }
@@ -255,7 +245,12 @@ const columns = [
   { label: copy.columns.createdAt, width: 'w-[140px]' },
   { label: copy.columns.status, width: 'w-[150px]' },
   { label: copy.columns.total, width: 'w-[130px]', align: 'right' },
-  { label: copy.columns.expiresAt, width: 'w-[140px]', align: 'right' },
+  /**
+   * Not right-aligned (owner request, 2026-12-04): this cell holds a date and time, and a date is not
+   * money — the reason the total to its left keeps its alignment is that a column of amounts is added
+   * up by eye. A deadline is read as a sentence, so it sits where sentences sit.
+   */
+  { label: copy.columns.expiresAt, width: 'w-[140px]' },
   { label: copy.columns.actions, width: 'w-[528px]' },
 ] as const
 
@@ -265,13 +260,11 @@ const thAlign = (column: (typeof columns)[number]): string =>
 function OrdersTable({
   rows,
   busyId,
-  followedByPager,
   onOpen,
   onAction,
 }: {
   rows: OrderRow[]
   busyId: string | null
-  followedByPager: boolean
   onOpen: (id: string) => void
   onAction: (action: ManagerOrderAction, id: string) => void
 }) {
@@ -282,7 +275,10 @@ function OrdersTable({
       aria-label={copy.title}
       tabIndex={0}
     >
-      <table className={`${ordersTableClass} ${followedByPager ? noLastRowRuleClass : ''}`}>
+      {/* The last order never closes with a rule: under it is either the pager, which draws its own,
+          or the end of the page — and in both cases a line under the final row reads as a row that was
+          cut off (owner request, 2026-12-04: «убери разделитель после последней позиции»). */}
+      <table className={`${ordersTableClass} ${noLastRowRuleClass}`}>
         <colgroup>
           {columns.map((column) => (
             // The label is the key: the two money columns and the deadline are the same measure, and
