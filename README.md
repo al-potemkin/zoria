@@ -9,6 +9,21 @@ calls `/internal/**`, and never sends a browser-calculated price. Everything the
 money, availability, order status or permissions is read out of a response, not derived on the
 client.
 
+![ZORIA — the storefront's main page](screenshots/main_page.png)
+
+**Part of an educational project.** This repository is the **frontend** of a learning e-commerce
+system — the storefront plus the three role-gated management panels, written against a gateway, four
+services and the Kafka topics behind them. The backend itself, the microservices this UI is built
+for, is at **<https://github.com/al-potemkin/ecommerce-microservices>**.
+
+**Written entirely by an AI model.** All of this frontend — code, tests, the measurements in
+[`docs/progress.md`](docs/progress.md) — was written by **Qwen 3.8 Flash Next** with **`iq3_xxs`
+quantization via Unsloth**, working in the **Pi** agent harness.
+
+**What is in front of you** — this README explains how to build and run the frontend, what each
+part of the code is for, and, at the end, what the running site looks like and where each of the
+project's own documents lives.
+
 ---
 
 ## Stack
@@ -64,7 +79,7 @@ Setup steps for the local Keycloak and the dev networking rules are in
 | `npm run dev` | Vite dev server with the `/api` proxy |
 | `npm run build` / `npm run preview` | Production build / serve `dist` |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm run lint` | ESLint over the repository (see [Known issues](#known-issues)) |
+| `npm run lint` | ESLint over the repository — the stage checks run `npx eslint src e2e`, which is clean; a throwaway probe script at the root is not |
 | `npm test` | Vitest, single run |
 | `npm run test:watch` | Vitest in watch mode |
 | `npm run e2e` | Playwright — builds nothing, serves `dist` via `vite preview` on `:4173`; run `npm run build` first |
@@ -140,12 +155,34 @@ Last full run (2026-12-05): `tsc --noEmit` clean · `694` unit tests in `58` fil
 green · e2e **88 passed, 12 skipped, 1 failed**. The skips and the one failure are the signed-in /
 IdP boundary ([`docs/progress.md` → Q19](docs/progress.md)).
 
-## Status
+## Screenshots
 
-Phases **F0–F10** are delivered: skeleton and tooling, design tokens, API client and error model,
-catalogue, product page, cart, authentication, checkout, order page, cabinet, and the three
-management panels (**F10a** products, **F10b** warehouse, **F10c** orders). **F11 (hardening)** was
-skipped by the owner.
+The folder `screenshots/` holds the design screenshots of the running site — documentation, not
+application assets: nothing in it is served by the app or copied into `dist`. Captured at a desktop
+viewport (1905 px wide) from a local build; the responsive behaviour at ≈375 and ≈768 px is not
+photographed here, it is asserted in the e2e suite.
+
+| Catalogue | Product page |
+| --- | --- |
+| ![Catalogue](screenshots/catalogue.png) | ![Product page](screenshots/product_page.png) |
+| **Cart** | **Checkout** |
+| ![Cart](screenshots/cart.png) | ![Checkout](screenshots/placing_order.png) |
+| **Order page** | **Account (cabinet)** |
+| ![Order page](screenshots/order.png) | ![Account](screenshots/personal_account.png) |
+
+The management panels:
+
+| Products panel | Creating a product |
+| --- | --- |
+| ![Products panel](screenshots/admin_products.png) | ![Creating a product](screenshots/admin_add_product.png) |
+| **Product card** | **Warehouse panel** |
+| ![Product card](screenshots/admin_product_card.png) | ![Warehouse panel](screenshots/admin_warehouse.png) |
+| **Replenishment and balance** | **Balance reconciliation** |
+| ![Replenishment and balance](screenshots/admin_replenishment_balance.png) | ![Balance reconciliation](screenshots/admin_balance_reconciliation.png) |
+| **Orders panel** | **Order details in the panel** |
+| ![Orders panel](screenshots/admin_orders.png) | ![Order details](screenshots/admin_order_details.png) |
+
+## Documentation
 
 - [`docs/roadmap.md`](docs/roadmap.md) — the phase list and what each one accepted.
 - [`docs/progress.md`](docs/progress.md) — the working log: what was built, what was measured, and
@@ -153,17 +190,9 @@ skipped by the owner.
 - [`docs/requirements/frontend-requirements.md`](docs/requirements/frontend-requirements.md) and
   [`docs/requirements/admin-panel-requirements.md`](docs/requirements/admin-panel-requirements.md) —
   what the owner asked for, page by page.
+- [`docs/backend/api-contracts.md`](docs/backend/api-contracts.md),
+  [`docs/backend/authentication.md`](docs/backend/authentication.md) and
+  [`docs/backend/architecture.md`](docs/backend/architecture.md) — the gateway's error shape, the
+  Keycloak rules and which service owns which fact.
 - [`AGENTS.md`](AGENTS.md) — the contract for anyone (human or agent) working in this repository:
   read the contracts before coding, never invent an endpoint, keep the diff small, run the checks.
-
-## Known issues
-
-- `npm run lint` is red at the repository root: ESLint over `**` picks up a committed throwaway
-  script (`probe-availability.mjs`) that has no browser globals. Tracked as
-  [Q28](docs/progress.md). `npx eslint src e2e` is clean.
-- One e2e test fails on every machine: an auth boundary that needs a Keycloak that completes the
-  callback ([Q19](docs/progress.md)). The signed-in e2e specs skip for the same reason — which is
-  also why the management panels have thin browser coverage.
-- `GET /api/order/manage` is documented as returning **one** order although a
-  `PageResponseOrderSummaryResponse` exists in the same file; the panel uses the generated wrapper
-  and says so in code ([Q23](docs/progress.md)).

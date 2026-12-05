@@ -36,11 +36,30 @@ import { useInfiniteScroll } from '@/lib/use-infinite-scroll'
  * What is deliberately **not** on the region is `overscroll-contain`. The region this one replaces
  * carried it, and the cabinet broke under it («на странице Кабинет сломан скролл»): measured in
  * Chromium at 1280×900
- * with the pointer on the list and the wheel turned 500 px, `scrollY` stayed 0 while 1420 px of page
- * waited below, and `overscroll-contain` refused to hand the gesture back when the list's own rows
+ * with the pointer on the list and the wheel turned 500 px, `scrollY` stayed 0 while the page's scroll
+ * area reached 1420 px below (a number read as page height at the time; the paragraph below is what it
+ * really was), and `overscroll-contain` refused to hand the gesture back when the list's own rows
  * ran out — «Управление», the footer and everything else under the list became unreachable. Without
  * it, a flick past the end of the rows chains to the page, which is the browser's default. So:
  * six rows in a box, as asked for, and the rest of the cabinet still one scroll away.
+ *
+ * What the rest of «сломан скролл» was, and why the region is `relative`.
+ * `overscroll-contain` was only half of the defect. Every row carries an `sr-only` span («Открыть
+ * заказ», so that two orders on one day are not two links with one name), and `sr-only` is
+ * `position: absolute`.
+ * A scroll box that is not itself positioned is not the containing block of an absolutely positioned
+ * descendant, so those spans belonged to the initial one: the region did not clip them and the
+ * document counted them as its own content. Measured in Chromium at 1280×900 with 21 rows read —
+ * `body` **1266 px** tall, `documentElement.scrollHeight` **2320**, so the cabinet scrolled **1420**
+ * where its own content allowed **366**: **1054 px of nothing** below the footer, and **2763 px** with
+ * two pages read. That is the «broken scrolling of the general page» — the page travelled past itself,
+ * and the earlier reading of those 1420 px as real page was the same measurement taken from the wrong
+ * side. `relative` hands the spans back to the region, which is what Tailwind's own `sr-only` note
+ * asks for; the region still scrolls, still ends, and the page stops at its own content again — **366
+ * px** for a customer, **493** for a manager (measured: phantom **0** at 21, 41 and 60 rows, at
+ * 1280 / 768 / 375). `contain: paint` and `will-change: transform` fix it the same way — all three
+ * make the box a containing block — and `isolation: isolate`, which only makes a stacking context, does
+ * not: the mechanism is the containing block, not the clipping.
  *
  * A keyboard customer needs nothing extra: every row is a link, and tabbing forward scrolls the
  * region to whatever receives focus.
@@ -125,7 +144,7 @@ export function OrderHistory() {
            carries the measurement of what it cost when it was here. */
         <ul
           ref={listRef}
-          className={`content-in -mx-2 mt-2 max-h-[32.1rem] overflow-y-auto pl-2 pr-3.5 ${scrollbarSkin}`}
+          className={`content-in relative -mx-2 mt-2 max-h-[32.1rem] overflow-y-auto pl-2 pr-3.5 ${scrollbarSkin}`}
         >
           {orders.map((order) => (
             <li key={order.id} className="border-b border-sand">

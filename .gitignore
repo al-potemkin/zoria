@@ -8,14 +8,22 @@ dist/
 # Tests
 coverage/
 playwright-report/
-test-results/
 blob-report/
+test-results/
 playwright/.cache/
+# A Playwright `storageState` is a saved session — it can carry a live token.
+**/storageState*.json
+**/auth.json
 
-# Environment — never commit env files, keep the example
-.env
-.env.*
-!.env.example
+# Local scratch: throwaway probe scripts, browser screenshots taken while debugging, and the
+# debug-only Vite config that fakes a signed-in session (see docs/progress.md, Q19). None of it is
+# part of the app, and none of it is needed to run, build or test it.
+.tmp/
+shots/
+
+# Vite: a dependency cache that is not shared, and machine-local config overrides
+.vite/
+*.local
 
 # Logs
 *.log
@@ -24,5 +32,12 @@ npm-debug.log*
 # Editor / OS
 .vscode/
 .idea/
+*.swp
 .DS_Store
 Thumbs.db
+desktop.ini
+
+# Environment — never commit env files, keep the example
+.env
+.env.*
+!.env.example

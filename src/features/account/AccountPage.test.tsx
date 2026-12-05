@@ -440,13 +440,22 @@ describe('AccountPage — order history', () => {
     expect(list?.className).toContain('overflow-y-auto')
 
     // The cabinet broke over exactly this class on 2026-12-04: with the pointer on the list a 500 px
-    // wheel left `scrollY` at 0 while 1420 px of page waited below it, and the region refused to hand
-    // the gesture back, so «Управление», the footer and everything else under the list were out of
-    // reach. Six rows in a box is what the owner asked for the day after; the rest of the page stays
-    // one flick away, because the box does not contain the scroll.
+    // wheel left `scrollY` at 0, and the region refused to hand the gesture back, so «Управление»,
+    // the footer and everything else under the list were out of reach. Six rows in a box is what the
+    // owner asked for the day after; the rest of the page stays one flick away, because the box does
+    // not contain the scroll.
     for (const trap of ['overscroll-contain', 'overscroll-y-contain', 'overscroll-behavior']) {
       expect(list?.className).not.toContain(trap)
     }
+
+    // …and the box is positioned, which is the second half of the same defect (owner request,
+    // 2026-12-05: «скролл заказов не должен ломать скролл страницы»). Every row's `sr-only` span is
+    // `position: absolute`, and an unpositioned scroll box is not its containing block: the spans were
+    // laid out against the initial one, so the region did not clip them and the document counted them
+    // as its own — measured in Chromium at 1280×900, `body` 1266 px and a page that scrolled 1420 px
+    // with 21 rows read, 3129 px with 41: up to 2763 px of empty space under the footer. Positioned,
+    // the page stops at its own 493 px and the phantom is 0 at 21, 41 and 60 rows.
+    expect(list?.className).toContain('relative')
   })
 
   it('shows placeholders while the list is loading', () => {
